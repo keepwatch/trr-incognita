@@ -118,12 +118,20 @@ controls whose empirical behavior on Brazil differs sharply between database
 tables (`syslog`, `syslog_transaction`, `sysevent`) and per-node JVM logs
 (`localhost_log`):
 
-- **`glide.parameter.dump.table_denylist`**: Governs whether URL query strings
-  are stripped from `syslog_transaction.url`. By default, high-value targets
-  (`kb_knowledge`, `sys_attachment_doc`, `sys_user`, `discovery_credentials`,
-  `sn_hr_core_*`) are denylisted and omit query parameters, while tables absent
-  from the list (such as `incident`) retain full query strings (for example,
-  `/api/now/table/incident?sysparm_query=active=true&sysparm_limit=1`).
+- **`glide.parameter.dump.table_denylist`**: Governs whether inbound URL query
+  strings and form-encoded `POST` parameters are redacted from
+  `syslog_transaction.url` (`List of tables, comma separated, to be redacted
+  when logging`). By default, roughly 140 sensitive tables (`kb_knowledge`,
+  `sys_attachment_doc`, `sys_user`, `discovery_credentials`, `sn_hr_core_*`)
+  are denylisted to prevent confidential form values and search predicates from
+  appearing in plaintext logs, whereas non-denylisted tables (such as
+  `incident`) retain full query strings (for example,
+  `/api/now/table/incident?sysparm_query=active=true&sysparm_limit=1`). Because
+  this mechanism operates as a whole-table switch rather than field-level
+  redaction or hashing in a log-processing pipeline, it simultaneously strips
+  non-sensitive structural metadata (`sysparm_fields`, `sysparm_limit`, target
+  attachment `sys_id` values, and export format flags) from the highest-value
+  repository tables.
 - **`glide.processor.debug.SOAPProcessor` (`true`)**: When enabled, writes the
   complete incoming SOAP XML envelope—including the action (`getRecords`) and
   query filters—directly into the database `syslog` table

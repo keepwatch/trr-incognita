@@ -35,6 +35,16 @@ ServiceNow is a multi-tenant-isolated (single-tenant instance) Java/Rhino-based 
 | **`syslog` & `sys_script_execution_history`** | `syslog` (`source=ScriptBackgroundCheck`, opt-in `source=SOAPProcessor`) and `sys_script_execution_history` (`executed_by`, `script`, `result`, `transaction`) | Background Scripts (`/sys.scripts.do`) natively record the **verbatim executed script body** in `syslog`, `syslog_transaction.url`, and `sys_script_execution_history`. Opt-in `glide.processor.debug.SOAPProcessor=true` logs full incoming SOAP XML envelopes to `syslog`. By contrast, `glide.rest.debug=true` and `glide.graphql.debug=true` write only to per-node JVM logs (`localhost_log`), not database tables. |
 | **Log Export Service (LES) / SIEM** | Streaming export of `syslog`, `syslog_transaction`, `sysevent`, and per-node `localhost_log` | Licensed add-on; required if organizations want node-level debug traces (`glide.rest.debug` / `glide.graphql.debug`) exported off-instance. |
 
+## Privacy-Preserving Logging Recommendation (`glide.parameter.dump.table_denylist`)
+
+ServiceNow's default `glide.parameter.dump.table_denylist` (~140 tables including `kb_knowledge`, `sys_attachment_doc`, `sys_user`, `discovery_credentials`, and `sn_hr_core_*` / `sn_hr_er_*`) redacts **all** inbound URL and form-POST parameters in `syslog_transaction.url` to prevent confidential form submissions (e.g., HR allegations, salaries, bank details, credentials) and sensitive search terms from leaking to platform admins or SIEM users.
+
+From a security-monitoring standpoint, whole-table redaction can be **worse than the problem it solves**: it blinds defenders to structural forensic metadata (`sysparm_query` predicates, `sysparm_fields`, target attachment `sys_id`s on `sys_attachment_doc`, and `?CSV`/`?JSONv2` export flags) on the exact high-value tables adversaries target for collection.
+
+**Recommended alternative (log-processing / ingestion layer)**:
+- **Preserve structural & security-relevant metadata**: retain target table name, HTTP method, export format flags, pagination parameters (`sysparm_limit`, `sysparm_offset`), requested `sysparm_fields`, target record/attachment `sys_id`s, and query field names.
+- **Selectively strip or hash sensitive values at the log-processing layer**: instead of suppressing entire tables in ServiceNow, apply field-level masking or keyed hashing (e.g., HMAC-SHA256) to PII, secrets, and HR/ER free-text parameter values in the telemetry pipeline (API gateway / TLS-inspecting proxy, Log Export Service stream processor, or SIEM ingestion pipeline such as Cribl/Vector/Logstash). Keyed hashing allows security analysts to correlate repeated accesses or enumeration against the same entity without exposing raw PII or secrets in log storage.
+
 ## Atomic Red Team Authoring Conventions for ServiceNow
 
 1. **Platform tag**: Use `supported_platforms: [saas]`.

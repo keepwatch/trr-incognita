@@ -92,6 +92,12 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 | **`F` (Attachment REST API)** | `glide.rest.debug=true` | `syslog_transaction` (`type="rest"`, `output_length`); `sysevent=0` | **Unchanged** — still `0` `sysevent` (`attachment.read`) rows and `0` REST debug rows in `syslog` | No native property made `/api/now/attachment/{id}/file` emit `attachment.read`. |
 | **`H` (Direct SOAP `POST /{table}.do?SOAP`)** | `glide.processor.debug.SOAPProcessor=true` | `syslog_transaction` (`type="soap"`, `url="/{table}.do"`); `syslog=0` | **IMPROVED** — **`syslog` logged the complete untruncated SOAP XML envelope** (`source="SOAPProcessor"`, `sys_created_by=<user>`) | Directly queryable in `syslog` and exportable to SIEMs without node-log streaming; weigh volume/payload sensitivity on high-SOAP instances. |
 
+### Privacy-Preserving Logging Note (`glide.parameter.dump.table_denylist`)
+
+`glide.parameter.dump.table_denylist` (`"List of tables, comma separated, to be redacted when logging"`) protects against inbound `GET` search predicates and Classic UI `application/x-www-form-urlencoded` `POST` form fields (HR data, PII, credentials) leaking in plaintext into `syslog_transaction.url`. However, whole-table parameter suppression removes non-sensitive forensic context (`sysparm_fields`, `sysparm_limit`, target attachment `sys_id`s, export format flags) on the exact tables adversaries prioritize.
+
+**Recommendation**: Where compliance and architecture permit, preserve the secret- and PII-protection objective at the **log-processing / ingestion layer** (gateway, LES stream processor, or SIEM ingest pipeline) by **selectively stripping or keyed-hashing sensitive parameter values** (PII, credentials, HR free text) while retaining structural metadata (target table, `sys_id`, requested columns, query field names, pagination, and export format). This avoids trading away detection visibility on high-value tables to protect raw field values.
+
 ---
 
 ## 6. Sanitized Field Observations (for DDMs)
