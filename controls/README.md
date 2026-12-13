@@ -1,6 +1,6 @@
-# Detections & Defensive Recommendations
+# Controls (Preventive & Detective)
 
-Detection engineering, telemetry ingestion, and preventive hardening artifacts derived from empirically grounded Technique Research Reports (TRRs) in [`research/`](../research/). All detection rules, SIEM ingestion guides, and hardening recommendations live here—strictly separate from the discipline-neutral TRR reports.
+Preventive hardening, telemetry ingestion, and detective control artifacts derived from empirically grounded Technique Research Reports (TRRs) in [`research/`](../research/). All Sigma rules, SIEM ingestion guides, and hardening recommendations live here—strictly separate from the discipline-neutral TRR reports.
 
 ## Opportunistic Detection Reality for `T1213`
 

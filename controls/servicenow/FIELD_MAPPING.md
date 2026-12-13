@@ -1,6 +1,6 @@
 # ServiceNow Sigma Field Mapping
 
-SigmaHQ does not yet maintain an official ServiceNow logsource taxonomy or processing pipeline. The rules under [`detections/sigma/T1213/`](../sigma/T1213/) therefore use ServiceNow's **native table and column names** (empirically verified on ServiceNow Brazil) so they remain directly readable and straightforward to map to any SIEM via a small pySigma processing pipeline.
+SigmaHQ does not yet maintain an official ServiceNow logsource taxonomy or processing pipeline. The rules under [`controls/sigma/T1213/`](../sigma/T1213/) therefore use ServiceNow's **native table and column names** (empirically verified on ServiceNow Brazil) so they remain directly readable and straightforward to map to any SIEM via a small pySigma processing pipeline.
 
 ## Logsource Convention
 

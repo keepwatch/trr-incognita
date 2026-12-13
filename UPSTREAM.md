@@ -6,7 +6,7 @@ This repository is an intermediate staging workspace. Each completed research ef
 | --- | --- | --- | --- |
 | Technique Research Report (TRR) + DDMs | `research/trr9NNN/<platform>/` | [tired-labs/techniques](https://github.com/tired-labs/techniques) | `reports/trr0000/<platform>/` |
 | Atomic Red Team validation tests | `atomics/<ATT&CK-ID>/` | [redcanaryco/atomic-red-team](https://github.com/redcanaryco/atomic-red-team) | `atomics/<ATT&CK-ID>/` |
-| Sigma detection rules *(v2, future)* | `detections/` | [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) | `rules/...` by log source |
+| Sigma detection rules *(optional)* | `controls/sigma/` | [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) | `rules/...` by log source |
 
 > Opening pull requests against upstream projects is always a human step. Use `python3 tools/stage_upstream.py <TRR_ID>` to generate clean, conformance-checked bundles in `upstream/`, then fork and submit under your own GitHub account.
 

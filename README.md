@@ -34,7 +34,7 @@ flowchart LR
 | [`.agents/skills/`](.agents/skills/) | Portable Stage 1 (`trr-hypothesize`) and Stage 2 (`trr-assemble`) skills |
 | [`research/`](research/README.md) | TRR staging folders (`trr9NNN/<platform>/`), worklogs, templates, and `index.json` |
 | [`atomics/`](atomics/) | Atomic Red Team-formatted validation tests by ATT&CK technique ID |
-| [`detections/`](detections/README.md) | Reserved placeholder for v2 Sigma rules and telemetry validation |
+| [`controls/`](controls/README.md) | Preventive hardening guides, telemetry ingestion docs, Sigma field mappings, and experimental Sigma rules |
 | [`docs/platforms/`](docs/platforms/) | Product-specific architecture and telemetry references (starting with ServiceNow) |
 | [`tools/`](tools/) | Deterministic offline linters (`trr_lint.py`, `art_lint.py`), DDM renderer, and upstream exporter |
 | [`UPSTREAM.md`](UPSTREAM.md) | Filing rules and checklists for `tired-labs/techniques` and `redcanaryco/atomic-red-team` |
