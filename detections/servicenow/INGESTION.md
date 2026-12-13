@@ -11,6 +11,7 @@ Because ServiceNow splits inbound HTTP access logging, application events, field
 | **`syslog`** | System & script execution log | Background Scripts (`J`: `source=ScriptBackgroundCheck`, verbatim script), Service Portal errors (`E`), opt-in SOAP XML envelopes (`H`: `source=SOAPProcessor` when `glide.processor.debug.SOAPProcessor=true`) | High noise; does **not** receive `glide.rest.debug` or `glide.graphql.debug` output |
 | **`sys_script_execution_history`** | Dedicated background script audit | Background Scripts (`J`: `executed_by`, verbatim `script`, `result`, linked `transaction`) | Covers `sys.scripts.do` runs; lower noise than `syslog` |
 | **`sys_audit`** | Write-only field audit log | Write-backed report staging (`I`: `tablename=sys_report`) | Silent (`0` rows) on all stateless read operations (`A`–`H`) |
+| **`sys_rate_limit_violations`** | REST API rate-limit violation log | Bulk scraping attempts hitting `sys_rate_limit_rules` ceilings (`A`, `B`, `C`, `F`) | Requires configuring `sys_rate_limit_rules` (see [`DEFENSIVE_RECOMMENDATIONS.md`](DEFENSIVE_RECOMMENDATIONS.md)); converts high-volume reads into high-signal alerts |
 
 ## 2. Ingestion Architecture Options
 

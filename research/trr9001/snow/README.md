@@ -49,7 +49,10 @@ interfaces—REST APIs, GraphQL, legacy URL export processors, Service Portal
 widgets, Direct SOAP web services, reporting tables, and server-side
 scripts—adversaries can traverse different authentication gates,
 access-control layers, and logging pipelines, producing materially different
-telemetry footprints across ServiceNow's native log tables.
+telemetry footprints across ServiceNow's native log tables. Because these same
+interfaces serve routine business, portal, and integration workflows across the
+platform, individual unauthorized read and download transactions are often
+structurally indistinguishable from normal operational access.
 
 ## Technical Background
 
