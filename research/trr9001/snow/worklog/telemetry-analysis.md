@@ -70,11 +70,31 @@
 ## 4. Confirmed Platform & Authentication Findings
 
 - **Token-Based Auth (`x-sn-apikey`) Scope Boundary**: Cannot be attached to the Global REST API Policy; must be bound per-API in `sys_api_access_policy` using unversioned `api_path` values (`now/table`, `now/batch`, `now/attachment`, `now/graphql`, `now/sp`). Rejected (`HTTP 401` or `/session_timeout.do` redirect) by all legacy `*.do` processors (`_list.do`, `sys_attachment.do`, `.do?SOAP`, `sys.scripts.do`).
-- **Query String Stripping in `syslog_transaction.url`**: Observed inconsistently across tables/endpoints — stripped on `/api/now/table/kb_knowledge`, `/api/now/table/sys_attachment_doc`, `/kb_knowledge_list.do`, and `/kb_knowledge.do`, yet preserved on `/api/now/sp/page`, `/api/now/sp/widget/{sys_id}`, `/kb_view.do`, `/sys.scripts.do`, and `/api/now/table/sys_api_access_policy` / `/api/now/table/syslog`.
+- **Query String Stripping in `syslog_transaction.url` (`glide.parameter.dump.table_denylist`)**: Empirically traced to the out-of-the-box system property `glide.parameter.dump.table_denylist` (~140 sensitive tables, including `kb_knowledge`, `kb_knowledge_base`, `sys_attachment`, `sys_attachment_doc`, `sys_attachment_doc_v2`, `sys_user`, `discovery_credentials`, `sys_audit`, `sys_email`, `sys_journal_field`, and `sn_hr_core_*` / `sn_hr_er_*`). Control test against `incident` (not on the denylist) preserved full query strings (`url="/api/now/table/incident?sysparm_query=active=true&sysparm_limit=1"`), whereas `kb_knowledge` and `sys_attachment_doc` (on the denylist) stripped all query parameters.
 
 ---
 
-## 5. Sanitized Field Observations (for DDMs)
+## 5. Opt-In Debug & Telemetry Toggle Comparison (Default vs. Enabled)
+
+To evaluate whether opt-in ServiceNow debug properties close the default blind spots, four properties were enabled simultaneously in a controlled run (`telemetry/optin_debug/`), key blind-spot paths were re-executed, and all four properties were immediately reverted:
+
+- `glide.rest.debug = true` *(created, deleted on revert)*
+- `glide.graphql.debug = true` *(existing, defaulted to `false`; reverted to `false`)*
+- `glide.sp.debug = true` *(existing, defaulted to `false`; reverted to `false`)*
+- `glide.processor.debug.SOAPProcessor = true` *(created, deleted on revert)*
+
+| Procedure / Path | Opt-In Toggle Tested | Default Database Telemetry | With Toggle Enabled (Database Tables: `syslog`, `syslog_transaction`, `sysevent`) | Where Opt-In Detail Goes / Operational Trade-Off |
+| --- | --- | --- | --- | --- |
+| **`A` (`kb_knowledge`, `sys_attachment_doc`)** | `glide.rest.debug=true` | `syslog_transaction` (`type="rest"`, query params stripped due to `glide.parameter.dump.table_denylist`) | **Unchanged** — `0` REST debug rows in `syslog`, query params still stripped | Writes to per-node JVM files (`localhost_log`), not database tables; requires Application Node Log / Log Export Service (LES) + high perf cost. Removing tables from `glide.parameter.dump.table_denylist` exposes URL params in `syslog_transaction` at the cost of logging sensitive query inputs. |
+| **`B` (Batch `/api/now/v1/batch`)** | `glide.rest.debug=true` | `syslog_transaction` (1 outer `type="batch_rest"` row, `0` child rows) | **Unchanged** — still `0` child rows and `0` REST debug rows in `syslog` | Inner sub-request bodies do **not** enter database tables even with `glide.rest.debug=true`; requires node-log streaming (LES) or external TLS-inspecting proxy/gateway. |
+| **`C` (GraphQL `/api/now/graphql`)** | `glide.graphql.debug=true` + `glide.rest.debug=true` | `syslog_transaction` (`type="rest"`, `url="/api/now/graphql?"`, query hidden) | **Unchanged** — `0` GraphQL debug rows in `syslog`; query & table remain absent from DB tables | Writes only to per-node JVM logs (`localhost_log`), not `syslog` / `syslog_transaction`. |
+| **`E` (Service Portal `/api/now/sp/page`)** | `glide.sp.debug=true` | `syslog_transaction` (params kept) + `syslog` (`ServletErrorListener`) | **Unchanged** in `syslog` / `syslog_transaction` | No additional DB-table visibility into internal widget queries. |
+| **`F` (Attachment REST API)** | `glide.rest.debug=true` | `syslog_transaction` (`type="rest"`, `output_length`); `sysevent=0` | **Unchanged** — still `0` `sysevent` (`attachment.read`) rows and `0` REST debug rows in `syslog` | No native property made `/api/now/attachment/{id}/file` emit `attachment.read`. |
+| **`H` (Direct SOAP `POST /{table}.do?SOAP`)** | `glide.processor.debug.SOAPProcessor=true` | `syslog_transaction` (`type="soap"`, `url="/{table}.do"`); `syslog=0` | **IMPROVED** — **`syslog` logged the complete untruncated SOAP XML envelope** (`source="SOAPProcessor"`, `sys_created_by=<user>`) | Directly queryable in `syslog` and exportable to SIEMs without node-log streaming; weigh volume/payload sensitivity on high-SOAP instances. |
+
+---
+
+## 6. Sanitized Field Observations (for DDMs)
 
 ### `TRR9001.SNOW.A` (REST Table API — `kb_knowledge` & `sys_attachment_doc`)
 ```json

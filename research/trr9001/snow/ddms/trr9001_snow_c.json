@@ -65,11 +65,10 @@
       },
       "caption": "Resolve GlideRecord_Query",
       "labels": [
-        "Unlogged Query Body"
+        "Unlogged in DB (opt-in node log)"
       ],
       "properties": {
-        "table_name": "absent from logs",
-        "fields": "absent from logs",
+        "table_name": "absent (even w/ graphql.debug)",
         "kb_use": "bypassed"
       },
       "style": {

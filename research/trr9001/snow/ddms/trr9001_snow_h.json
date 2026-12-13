@@ -65,16 +65,16 @@
       },
       "caption": "Execute getRecords Action",
       "labels": [
-        "Unlogged XML Body"
+        "syslog (opt-in SOAPProcessor)"
       ],
       "properties": {
-        "SOAPAction": "absent from logs",
-        "filters": "absent from logs",
-        "kb_use": "0 rows"
+        "default": "XML body unlogged",
+        "opt-in": "glide.processor.debug.SOAPProcessor=true",
+        "syslog": "full SOAP XML envelope"
       },
       "style": {
-        "border-color": "#9f9f9f",
-        "node-color": "#f5f5f5",
+        "border-color": "#0062b1",
+        "node-color": "#ffffff",
         "outside-position": "top"
       }
     },

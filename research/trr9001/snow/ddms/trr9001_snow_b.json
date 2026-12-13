@@ -65,10 +65,10 @@
       },
       "caption": "Execute Inner REST Requests",
       "labels": [
-        "Unlogged Sub-Requests"
+        "Unlogged in DB (opt-in node log)"
       ],
       "properties": {
-        "child_txn": "0 rows logged",
+        "child_txn": "0 rows (even w/ glide.rest.debug)",
         "target_tables": "hidden in POST JSON"
       },
       "style": {

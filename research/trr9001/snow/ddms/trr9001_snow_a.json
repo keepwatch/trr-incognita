@@ -49,7 +49,7 @@
       "properties": {
         "type": "rest",
         "url": "/api/now/table/{table}",
-        "query_params": "stripped on data tables",
+        "params": "stripped if in table_denylist (kept on incident)",
         "output_length": "response bytes"
       },
       "style": {

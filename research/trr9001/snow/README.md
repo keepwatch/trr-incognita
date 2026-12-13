@@ -88,11 +88,13 @@ ServiceNow exposes several native tables relevant to data collection activity:
   `sys_created_by`, `remote_ip`, `type`, `output_length`, `response_time`,
   `session`). Distinct execution surfaces emit distinct `type` values (`rest`,
   `batch_rest`, `json`, `export`, `soap`, `form`, `other`). JSON and XML
-  request bodies are not recorded, and query strings are stripped from `url` on
-  several data-table endpoints (`kb_knowledge`, `sys_attachment_doc`,
-  `*_list.do`, `*.do?SOAP`) while retained on others (`/api/now/sp/page`,
-  `/kb_view.do`, `/sys.scripts.do`). Legacy `/sys_attachment.do` downloads do
-  not write `syslog_transaction` records.
+  request bodies are not recorded. Query strings are stripped from `url` for
+  tables listed in the default `glide.parameter.dump.table_denylist` property
+  (approximately 140 sensitive tables including `kb_knowledge`,
+  `sys_attachment`, `sys_attachment_doc`, `sys_user`, `discovery_credentials`,
+  and `sn_hr_core_*`), whereas non-denylisted tables (verified with `incident`)
+  retain full query strings. Legacy `/sys_attachment.do` downloads do not write
+  `syslog_transaction` records.
 - **`sysevent`**: Asynchronous platform event queue (`name`, `table`,
   `instance`, `parm1`, `parm2`, `user_name`). Records `attachment.read` for
   legacy `/sys_attachment.do` downloads, but does not emit `attachment.read`
@@ -108,6 +110,33 @@ ServiceNow exposes several native tables relevant to data collection activity:
   script execution (`sys.scripts.do`), including the full submitted script body
   (`source=ScriptBackgroundCheck` in `syslog`, plus `script`, `result`, and
   `transaction` reference in `sys_script_execution_history`).
+
+### Default vs. Opt-In Telemetry Behavior
+
+ServiceNow also provides opt-in diagnostic properties and configuration
+controls whose empirical behavior on Brazil differs sharply between database
+tables (`syslog`, `syslog_transaction`, `sysevent`) and per-node JVM logs
+(`localhost_log`):
+
+- **`glide.parameter.dump.table_denylist`**: Governs whether URL query strings
+  are stripped from `syslog_transaction.url`. By default, high-value targets
+  (`kb_knowledge`, `sys_attachment_doc`, `sys_user`, `discovery_credentials`,
+  `sn_hr_core_*`) are denylisted and omit query parameters, while tables absent
+  from the list (such as `incident`) retain full query strings (for example,
+  `/api/now/table/incident?sysparm_query=active=true&sysparm_limit=1`).
+- **`glide.processor.debug.SOAPProcessor` (`true`)**: When enabled, writes the
+  complete incoming SOAP XML envelope—including the action (`getRecords`) and
+  query filters—directly into the database `syslog` table
+  (`source=SOAPProcessor`, `sys_created_by=<user>`). When absent or `false`
+  (default), `syslog` records nothing for SOAP calls.
+- **`glide.rest.debug`, `glide.graphql.debug`, and `glide.sp.debug` (`true`)**:
+  Empirical testing with all three enabled simultaneously produced **zero**
+  additional REST, Batch, GraphQL, Service Portal, or Attachment debug entries
+  in database tables (`syslog`, `syslog_transaction`, `sysevent`). These flags
+  write verbose traces only to per-node JVM application logs (`localhost_log`),
+  which are not queryable via standard database tables and require Application
+  Node Log access or Log Export Service (LES) streaming alongside significant
+  performance overhead.
 
 ### DDM Color Legend
 
@@ -155,10 +184,15 @@ reconstructing attachment binaries without calling `/api/now/attachment` or
 `/sys_attachment.do` and without triggering `sysevent` (`attachment.read`).
 
 Empirical validation confirmed that `syslog_transaction` logs `type=rest`,
-`sys_created_by`, `remote_ip`, `output_length`, and `url=/api/now/table/{table}`
-while stripping query parameters (`sysparm_query`, `sysparm_fields`, and the
-target attachment `sys_id` on `sys_attachment_doc`). Neither `kb_use`,
-`sysevent`, nor `sys_audit` records entries for these reads.
+`sys_created_by`, `remote_ip`, `output_length`, and
+`url=/api/now/table/{table}`. Query-parameter visibility depends on
+`glide.parameter.dump.table_denylist`: tables on the default denylist
+(`kb_knowledge`, `sys_attachment_doc`, `sys_user`, `sn_hr_core_*`) strip
+`sysparm_query`, `sysparm_fields`, and target attachment `sys_id` values from
+`url`, whereas non-denylisted tables (verified with `incident`) preserve the
+full query string. Enabling `glide.rest.debug` does not write REST payloads or
+stripped query strings to database tables (`syslog` or `syslog_transaction`);
+neither `kb_use`, `sysevent`, nor `sys_audit` records entries for these reads.
 
 #### Detection Data Model
 
@@ -185,7 +219,10 @@ Procedure A in telemetry: ServiceNow writes a single outer
 `url=/api/now/v1/batch?`, and combined `output_length`. Zero child
 `syslog_transaction` records are emitted for the encapsulated
 `/api/now/table/{table}` queries, concealing the target table names from
-transaction URL logs.
+transaction URL logs. Re-testing with `glide.rest.debug=true` produced no
+additional `syslog` or `syslog_transaction` rows; inner batch sub-requests
+remain invisible in database tables and require application node-log streaming
+(LES) or an external TLS-inspecting proxy to observe.
 
 #### Detection Data Model
 
@@ -207,7 +244,10 @@ table) inside the JSON request body. In testing on ServiceNow Brazil, an
 ServiceNow records only a generic `syslog_transaction` entry (`type=rest`,
 `url=/api/now/graphql?`, `output_length`). Neither the GraphQL query string,
 the queried table name, nor the requested field names appear in
-`syslog_transaction`, `kb_use`, or `syslog`.
+`syslog_transaction`, `kb_use`, or `syslog`. Re-testing with both
+`glide.graphql.debug=true` and `glide.rest.debug=true` yielded zero additional
+GraphQL records in database tables; GraphQL debug output is confined to
+per-node JVM logs (`localhost_log`).
 
 #### Detection Data Model
 
@@ -325,11 +365,13 @@ powers the ServiceNow ODBC driver.
 Empirical validation on ServiceNow Brazil confirmed that a hijacked browser
 session cookie (`JSESSIONID`) for an account holding `soap_query` and table
 read permissions authenticates `POST /{table}.do?SOAP` directly without Basic
-Authentication or WS-Security, while `x-sn-apikey` is rejected.
-`syslog_transaction` records a distinct transaction type (`type=soap`) with
-`url=/{table}.do` (`?SOAP` stripped) and `output_length`. The `SOAPAction`
-operation name and XML filter predicates are not recorded in
-`syslog_transaction`, `kb_use`, or `sysevent`.
+Authentication or WS-Security, while `x-sn-apikey` is rejected. Under default
+settings, `syslog_transaction` records a distinct transaction type
+(`type=soap`) with `url=/{table}.do` (`?SOAP` stripped) and `output_length`,
+while omitting the `SOAPAction` and XML filter predicates. When the opt-in
+property `glide.processor.debug.SOAPProcessor=true` is enabled, ServiceNow
+writes the complete incoming SOAP XML envelope directly to `syslog`
+(`source=SOAPProcessor`, `sys_created_by=<user>`).
 
 #### Detection Data Model
 
