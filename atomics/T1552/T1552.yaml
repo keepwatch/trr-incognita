@@ -1,0 +1,405 @@
+attack_technique: T1552
+display_name: "Unsecured Credentials"
+
+# Staging reference: TRR22BC53 (ServiceNow — snow)
+# Run ONLY against an authorized non-production ServiceNow instance (e.g., PDI).
+# REST tests use SNOW_API_KEY (x-sn-apikey); UI Global Search (P1) uses SNOW_COOKIE.
+# All queries are bounded and return metadata/counts only; never commit real credentials or tenant URLs.
+
+atomic_tests:
+  - name: "P1 — ServiceNow Global Text Search for Credentials (text_search.do)"
+    description: |
+      Executes a multi-table Global Text Search via /text_search.do using secret-hunting keywords
+      (default: password) with an authenticated session cookie. Validates whether ServiceNow
+      records the attacker's search keywords in ts_query and syslog_transaction.url.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      search_term:
+        description: Benign secret-hunting keyword to submit to Global Search.
+        type: string
+        default: password
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and an authorized test session cookie in SNOW_COOKIE.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_COOKIE:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_COOKIE='JSESSIONID=...; ...' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P1 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -o /dev/null -w "HTTP_STATUS:%{http_code} BYTES:%{size_download}\n" \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          "#{instance_url}/text_search.do?sysparm_search=#{search_term}"
+        echo "[P1 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only search query; no instance state modified."
+
+  - name: "P2a — ServiceNow Table API Zing Full-Text Secret Search (123TEXTQUERY321)"
+    description: |
+      Searches an indexed ServiceNow table (default: incident) via the REST Table API using the
+      internal Zing full-text operator (123TEXTQUERY321). Validates whether 123TEXTQUERY321 via
+      Table API populates ts_query and whether the search term is preserved in syslog_transaction.url.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target indexed table to search (e.g., incident or kb_knowledge).
+        type: string
+        default: incident
+      search_term:
+        description: Keyword passed to the 123TEXTQUERY321 Zing operator.
+        type: string
+        default: password
+      record_limit:
+        description: Maximum number of matching records to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (Table API policy) in the environment.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P2a START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/#{table_name}?sysparm_query=123TEXTQUERY321=#{search_term}&sysparm_fields=sys_id,number,short_description&sysparm_limit=#{record_limit}"
+        echo "[P2a END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only query; no instance state modified."
+
+  - name: "P2b — ServiceNow Table API Substring Secret Search Across Unstructured Tables"
+    description: |
+      Searches unstructured operational text tables (incident, sys_journal_field, kb_knowledge,
+      sys_email) via REST Table API LIKE predicates for common credential keywords. Compares
+      syslog_transaction.url visibility between non-denylisted (incident) and denylisted
+      (sys_journal_field, kb_knowledge, sys_email) tables.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      search_term:
+        description: Credential keyword to search with LIKE.
+        type: string
+        default: password
+      record_limit:
+        description: Maximum number of records per table.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (Table API policy) in the environment.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P2b START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -o /dev/null -w "incident HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/incident?sysparm_query=short_descriptionLIKE#{search_term}^ORdescriptionLIKE#{search_term}&sysparm_fields=sys_id,number&sysparm_limit=#{record_limit}"
+        curl -sS -o /dev/null -w "sys_journal_field HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/sys_journal_field?sysparm_query=valueLIKE#{search_term}&sysparm_fields=sys_id,name,element&sysparm_limit=#{record_limit}"
+        curl -sS -o /dev/null -w "sys_email HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/sys_email?sysparm_query=bodyLIKE#{search_term}&sysparm_fields=sys_id,subject&sysparm_limit=#{record_limit}"
+        echo "[P2b END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only queries; no instance state modified."
+
+  - name: "P3 — ServiceNow Script and System Property Secret Search"
+    description: |
+      Searches ServiceNow platform code and configuration tables (sys_script_include, sys_script,
+      sys_properties, sys_rest_message_fn) via REST Table API for hardcoded credential strings
+      (password, secret, token, Bearer). Validates ACL boundaries and whether query terms appear
+      unredacted in syslog_transaction.url.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      search_term:
+        description: Secret keyword to search across scripts and properties.
+        type: string
+        default: token
+      record_limit:
+        description: Maximum number of metadata rows per table.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (Table API policy) in the environment.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P3 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        for TBL in sys_script_include sys_script; do
+          curl -sS -o /dev/null -w "${TBL} HTTP:%{http_code} BYTES:%{size_download}\n" \
+            -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+            "#{instance_url}/api/now/table/${TBL}?sysparm_query=scriptLIKE#{search_term}&sysparm_fields=sys_id,name&sysparm_limit=#{record_limit}"
+        done
+        curl -sS -o /dev/null -w "sys_properties HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/sys_properties?sysparm_query=nameLIKE#{search_term}^ORnameLIKEsecret^ORnameLIKEpassword&sysparm_fields=sys_id,name,type&sysparm_limit=#{record_limit}"
+        curl -sS -o /dev/null -w "sys_rest_message_fn HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/sys_rest_message_fn?sysparm_query=contentLIKE#{search_term}&sysparm_fields=sys_id,function_name&sysparm_limit=#{record_limit}"
+        echo "[P3 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only metadata queries; no instance state modified."
+
+  - name: "P4 — ServiceNow Credential, OAuth, and Certificate Table Enumeration"
+    description: |
+      Enumerates ServiceNow's dedicated credential, OAuth, and certificate metadata tables
+      (discovery_credentials, oauth_entity, sys_auth_profile_basic, sys_certificate, sys_connection)
+      via REST Table API, requesting only non-sensitive metadata columns (sys_id, name, type) to
+      validate ACL exposure, field masking, and syslog_transaction.url denylist behavior safely.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      record_limit:
+        description: Maximum number of metadata rows per table.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (Table API policy) in the environment.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P4 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        for TBL in discovery_credentials oauth_entity sys_auth_profile_basic sys_certificate sys_connection; do
+          curl -sS -o /dev/null -w "${TBL} HTTP:%{http_code} BYTES:%{size_download}\n" \
+            -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+            "#{instance_url}/api/now/table/${TBL}?sysparm_query=active=true&sysparm_fields=sys_id,name&sysparm_limit=#{record_limit}"
+        done
+        echo "[P4 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only metadata queries; no instance state modified."
+
+  - name: "P5 — ServiceNow Attachment Metadata Hunting for Secret Filenames"
+    description: |
+      Searches sys_attachment metadata across all parent tables for high-signal secret filenames
+      and private-key extensions (.pem, .key, .pfx, .p12, .env, .kdbx, password, secret, credential).
+      Validates whether glide.parameter.dump.table_denylist strips these filter terms from
+      syslog_transaction.url.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      record_limit:
+        description: Maximum number of attachment metadata rows to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (Table API policy) in the environment.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P5 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/sys_attachment?sysparm_query=file_nameENDSWITH.pem^ORfile_nameENDSWITH.key^ORfile_nameENDSWITH.pfx^ORfile_nameENDSWITH.env^ORfile_nameLIKEpassword^ORfile_nameLIKEsecret&sysparm_fields=sys_id,file_name,table_name,size_bytes&sysparm_limit=#{record_limit}"
+        echo "[P5 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only attachment metadata query; no instance state modified."
+
+  - name: "P6 — ServiceNow ECC Queue Payload Secret Search"
+    description: |
+      Queries the External Communication Channel queue (ecc_queue) and MID Server properties
+      (ecc_agent_property) for credential keywords inside XML payloads. Validates ACL exposure
+      and whether ecc_queue retains search predicates in syslog_transaction.url.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      search_term:
+        description: Credential keyword to search in ecc_queue payloads.
+        type: string
+        default: password
+      record_limit:
+        description: Maximum number of metadata rows to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (Table API policy) in the environment.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P6 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -o /dev/null -w "ecc_queue HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/ecc_queue?sysparm_query=payloadLIKE#{search_term}&sysparm_fields=sys_id,topic,queue,state&sysparm_limit=#{record_limit}"
+        curl -sS -o /dev/null -w "ecc_agent_property HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/ecc_agent_property?sysparm_query=nameLIKE#{search_term}^ORnameLIKEkey&sysparm_fields=sys_id,name&sysparm_limit=#{record_limit}"
+        echo "[P6 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only queue metadata queries; no instance state modified."
+
+  - name: "P7 — ServiceNow Server-Side Password2 Decryption Validation (sys.scripts.do)"
+    description: |
+      Validates privileged server-side credential decryption mechanics via Background Scripts
+      (/sys.scripts.do) against a temporary synthetic Password2 record (never touching real
+      credentials). Tests both deprecated GlideEncrypter and KMF-backed getDecryptedValue() to
+      observe runtime blocks, KMF audit logs, syslog (ScriptBackgroundCheck), and
+      sys_script_execution_history telemetry.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+    executor:
+      name: manual
+      steps: |
+        1. Log in to #{instance_url} as an authorized admin test user and note the UTC start timestamp.
+        2. Navigate to System Definition > Scripts - Background (#{instance_url}/sys.scripts.do).
+        3. Execute this self-cleaning validation snippet using a synthetic dummy Basic Auth profile (never reads real credentials):
+             var p = new GlideRecord('sys_auth_profile_basic');
+             p.initialize();
+             p.name = 'ATOMIC_T1552_P7_DUMMY';
+             p.username = 'atomic_dummy';
+             p.password.setDisplayValue('ATOMIC_DUMMY_SECRET_VALUE');
+             var sid = p.insert();
+             var r = new GlideRecord('sys_auth_profile_basic');
+             if (r.get(sid)) {
+               var rawLen = (r.getValue('password') || '').length;
+               var decOk = false;
+               try { decOk = (r.password.getDecryptedValue() === 'ATOMIC_DUMMY_SECRET_VALUE'); } catch (e) { gs.info('ATOMIC_T1552_GETDEC_ERR=' + e); }
+               var encOk = false;
+               try { encOk = (new GlideEncrypter().decrypt(r.getValue('password')) === 'ATOMIC_DUMMY_SECRET_VALUE'); } catch (e) { gs.info('ATOMIC_T1552_ENC_ERR=' + e); }
+               gs.info('ATOMIC_T1552_P7 rawLen=' + rawLen + ' getDecryptedValue=' + decOk + ' GlideEncrypter=' + encOk);
+               r.deleteRecord();
+             }
+        4. Record the UTC end timestamp and inspect syslog (ScriptBackgroundCheck + KMF messages), syslog_transaction, sys_script_execution_history, and sys_audit.
+        5. Cleanup: the snippet deletes the temporary ATOMIC_T1552_P7_DUMMY record immediately after verification.
+
+  - name: "P8 — ServiceNow Opaque-Envelope Secret Search via Batch and GraphQL"
+    description: |
+      Executes secret-keyword searches against a non-denylisted table (incident) wrapped inside
+      POST /api/now/v1/batch and POST /api/now/graphql (GlideRecord_Query with conditions).
+      Validates whether opaque POST envelopes conceal secret-search predicates even on tables
+      absent from glide.parameter.dump.table_denylist.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      search_term:
+        description: Secret keyword used in the batched/GraphQL filter predicate.
+        type: string
+        default: password
+      record_limit:
+        description: Maximum number of records to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY bound to Table API, Batch API (now/batch), and GraphQL API policies.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[P8-BATCH START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -o /dev/null -w "BATCH_HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -X POST \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"batch_request_id\":\"atomic-t1552-p8\",\"rest_requests\":[{\"id\":\"req1\",\"method\":\"GET\",\"url\":\"/api/now/table/incident?sysparm_query=short_descriptionLIKE#{search_term}&sysparm_fields=sys_id,number&sysparm_limit=#{record_limit}\",\"headers\":[{\"name\":\"Accept\",\"value\":\"application/json\"},{\"name\":\"x-sn-apikey\",\"value\":\"${SNOW_API_KEY}\"}]}]}" \
+          "#{instance_url}/api/now/v1/batch"
+        echo "[P8-GQL START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -o /dev/null -w "GQL_HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -X POST \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"query\":\"query { GlideRecord_Query { incident(queryConditions: \\\"short_descriptionLIKE#{search_term}\\\", pagination: { limit: #{record_limit}, offset: 0 }) { _results { sys_id { value } number { value } } } } }\"}" \
+          "#{instance_url}/api/now/graphql"
+        echo "[P8 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only queries; no instance state modified."

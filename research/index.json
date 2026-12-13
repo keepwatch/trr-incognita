@@ -46,6 +46,26 @@
         "J": ["P11"]
       },
       "atomics": ["atomics/T1213/T1213.yaml"]
+    },
+    {
+      "id": "TRR22BC53",
+      "title": "Unsecured Credentials (ServiceNow)",
+      "platform": "snow",
+      "external_ids": ["T1552"],
+      "tactics": ["Credential Access"],
+      "status": "hypothesized",
+      "candidates": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8"
+      ],
+      "procedures": {},
+      "atomics": ["atomics/T1552/T1552.yaml"]
     }
   ]
 }

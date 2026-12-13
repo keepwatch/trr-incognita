@@ -1,0 +1,2 @@
+# Drop raw telemetry exports from authorized lab/PDI runs in subdirectories here (e.g., P1/, P2/, ...).
+# Files in this directory are gitignored by default to prevent committing tenant URLs, cookies, or secrets.
