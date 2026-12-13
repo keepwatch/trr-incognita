@@ -1,0 +1,60 @@
+# AGENTS.md
+
+Operating guide for AI agents working in `research-test-detect`. Human overview: [`README.md`](README.md).
+
+## Purpose
+
+Produce empirically grounded Technique Research Reports (TRRs) and paired Atomic Red Team (ART) validation tests through a two-stage workflow split around external test execution:
+
+- **Stage 1 (`hypothesized`)**: Research a technique × product pair, propose MECE candidate procedures (`P1..Pn`), theorize expected telemetry, and build ART validation tests. → Load [`.agents/skills/trr-hypothesize/SKILL.md`](.agents/skills/trr-hypothesize/SKILL.md).
+- **Execution boundary**: A human or separate harness runs the ART tests in an authorized test environment and drops captured logs into `research/trr9NNN/<platform>/telemetry/<candidate>/`.
+- **Stage 2 (`tested` → `assembled` → `staged`)**: Analyze observed telemetry, merge overlapping candidates into canonical procedures (`TRR9NNN.PLAT.A/B/...`), build Arrows.app DDMs, assemble the TRR, lint cleanly, and stage upstream PR bundles. → Load [`.agents/skills/trr-assemble/SKILL.md`](.agents/skills/trr-assemble/SKILL.md).
+
+## Analytical Invariants
+
+Follow these invariants rather than treating any template as a rigid script:
+
+1. **Procedures are distinct essential-operation paths, not tools.** Two tools, clients, or wrappers that execute the same underlying server/OS mechanism and produce equivalent telemetry are the **same procedure**. Use temporary IDs (`P1`, `P2`, ...) before testing so consolidation after execution is lossless and explicit.
+2. **Candidate procedures must be MECE.** Mutually exclusive (each candidate targets a distinct hypothesized backend path, interface, or privilege boundary) and collectively exhaustive (cover all realistic ways an adversary executes the technique on the target product, including uncommon or legacy paths).
+3. **DDM Inclusion Test (Essential, Immutable, Observable).** Every operation node in a finalized DDM must be:
+   - **Essential**: required for the procedure to succeed (exclude optional prep/recon).
+   - **Immutable**: forced by the product's architecture, not attacker-controlled (exclude tool names, flags, filenames, encoding, delivery choices).
+   - **Observable**: visible to some telemetry source (even if opt-in or not enabled by default; document gaps explicitly).
+4. **Separate source, inference, and lab proof.** Cite primary documentation, red team write-ups, or prior TRRs for technical claims. Tag unverified theoretical claims `[?]`. Never present theorized telemetry as observed fact; Stage 2 replaces `[?]` with empirical evidence from `telemetry/`.
+5. **Discipline-neutral TRR prose.** TRRs document how a technique works and what telemetry it generates as technical fact ("this request writes a record to `syslog_transaction`"), never as SIEM rules, alert thresholds, or response playbooks.
+6. **Safe, parameterized, cleanable ART tests.** Parameterize instance URLs, credentials, and target records via `input_arguments` (using placeholder defaults like `https://dev00000.service-now.com` or `example.com`). Prefer read-only or harmless synthetic test fixtures; include `cleanup_command` whenever state is modified. Never hardcode real tenant names, tokens, or secrets.
+
+## Conventions
+
+- **Local TRR IDs**: `TRR9001`, `TRR9002`, ... (`trr9NNN` folder names). Remapped to `TRR0000` when staged for `tired-labs/techniques`.
+- **Platform codes**: Defined in [`platforms.json`](platforms.json) (e.g., `snow` for ServiceNow, `win`, `lin`, `aws`, `azr`, `gcp`, `k8s`).
+- **Canonical Procedure IDs**: `TRR9NNN.<PLATFORM>.<LETTER>` (e.g., `TRR9001.SNOW.A`), assigned only in Stage 2 after telemetry consolidation.
+- **Lifecycle statuses** in `research/index.json`:
+  - `hypothesized` — Stage 1 complete (worklog + ART tests ready for execution; `README.md` and `ddms/` not yet assembled).
+  - `tested` — Telemetry collected in `telemetry/` and analyzed in `worklog/telemetry-analysis.md`.
+  - `assembled` — Canonical procedures finalized, DDMs rendered, `README.md` written and passing `tools/trr_lint.py`.
+  - `staged` — Upstream bundles generated via `tools/stage_upstream.py` and verified.
+- **Formatting enforcement**: Do not guess at TIRED Labs style rules—run `tools/trr_lint.py` and `tools/art_lint.py`.
+
+## Commands
+
+```bash
+# Lint assembled TRRs (skips Stage 1 "hypothesized" entries unless --all is passed)
+python3 tools/trr_lint.py
+
+# Lint all Atomic Red Team YAMLs
+python3 tools/art_lint.py
+
+# Render Arrows.app DDM JSON to PNG (and stamp source SHA-256)
+python3 tools/render_ddm.py research/trr9NNN/<platform>/ddms/*.json
+python3 tools/render_ddm.py --check research/trr9NNN/<platform>/ddms/*.json
+
+# Stage upstream PR bundles (tired-labs/techniques + redcanaryco/atomic-red-team)
+python3 tools/stage_upstream.py TRR9001
+```
+
+## Boundaries
+
+- **External test execution is out of scope** for this workflow unless explicitly run by the operator outside the repo.
+- **Upstream PR filing is a human step.** Prepare and validate bundles under `upstream/` per [`UPSTREAM.md`](UPSTREAM.md); do not push to or open PRs against external repositories.
+- **Raw telemetry stays local.** Never commit files inside `research/trr*/*/telemetry/` (gitignored). Record sanitized findings and field schemas in `worklog/telemetry-analysis.md`.

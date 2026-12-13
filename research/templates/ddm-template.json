@@ -1,0 +1,80 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 50,
+    "outside-position": "auto",
+    "caption-font-size": 16,
+    "label-font-size": 14,
+    "label-border-width": 2,
+    "property-font-size": 14,
+    "arrow-width": 5,
+    "arrow-color": "#000000",
+    "type-font-size": 16
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": { "x": 0, "y": 0 },
+      "caption": "Authenticate Session",
+      "labels": ["sysevent"],
+      "properties": {
+        "name": "login",
+        "method": "Basic / OAuth / Session Cookie"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": { "x": 380, "y": 0 },
+      "caption": "Query Target Table",
+      "labels": ["syslog_transaction"],
+      "properties": {
+        "url": "/api/now/table/{table}",
+        "response_status": "200"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": { "x": 760, "y": 0 },
+      "caption": "Return Record Payload",
+      "labels": ["Unlogged payload"],
+      "properties": {
+        "content": "JSON records (not logged natively)"
+      },
+      "style": {
+        "border-color": "#9f9f9f",
+        "outside-position": "top"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r0",
+      "fromId": "n0",
+      "toId": "n1",
+      "type": "HTTP GET",
+      "properties": {},
+      "style": {}
+    },
+    {
+      "id": "r1",
+      "fromId": "n1",
+      "toId": "n2",
+      "type": "ACL allows read",
+      "properties": {},
+      "style": {}
+    }
+  ]
+}

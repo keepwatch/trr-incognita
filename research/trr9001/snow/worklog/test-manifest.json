@@ -1,0 +1,110 @@
+{
+  "trr_id": "TRR9001",
+  "platform": "snow",
+  "external_ids": ["T1213"],
+  "atomic_file": "atomics/T1213/T1213.yaml",
+  "telemetry_drop_dir": "research/trr9001/snow/telemetry/",
+  "recommended_telemetry_tables": [
+    "syslog_transaction",
+    "sysevent",
+    "kb_use",
+    "ts_query_kb",
+    "sys_audit",
+    "sys_export_history",
+    "sys_report_stats",
+    "syslog"
+  ],
+  "candidates": [
+    {
+      "id": "P1",
+      "name": "REST Table API Collection",
+      "art_tests": ["P1 — ServiceNow REST Table API Collection"],
+      "drop_subdir": "telemetry/P1",
+      "tables_to_export": ["syslog_transaction", "kb_use", "sys_audit"],
+      "notes": "Baseline REST Table API read against kb_knowledge (limit 5)."
+    },
+    {
+      "id": "P2",
+      "name": "REST Batch API Encapsulated Collection",
+      "art_tests": ["P2 — ServiceNow REST Batch API Encapsulated Collection"],
+      "drop_subdir": "telemetry/P2",
+      "tables_to_export": ["syslog_transaction"],
+      "notes": "Verify whether inner /api/now/table/* calls log separately or only /api/now/v1/batch logs."
+    },
+    {
+      "id": "P3",
+      "name": "Knowledge Management REST API Collection",
+      "art_tests": ["P3 — ServiceNow Knowledge Management REST API Collection"],
+      "drop_subdir": "telemetry/P3",
+      "tables_to_export": ["syslog_transaction", "kb_use", "ts_query_kb"],
+      "notes": "Verify if sn_km_api triggers kb_use and ts_query_kb."
+    },
+    {
+      "id": "P4",
+      "name": "GraphQL API Query Collection",
+      "art_tests": ["P4 — ServiceNow GraphQL API Query Collection"],
+      "drop_subdir": "telemetry/P4",
+      "tables_to_export": ["syslog_transaction", "syslog"],
+      "notes": "Check whether GraphQL query body/table names appear in any default log."
+    },
+    {
+      "id": "P5",
+      "name": "Direct URL Export Processor Collection",
+      "art_tests": ["P5 — ServiceNow Direct URL Export Processor Collection (JSONv2 and CSV)"],
+      "drop_subdir": "telemetry/P5",
+      "tables_to_export": ["syslog_transaction", "sys_export_history", "kb_use"],
+      "notes": "Runs both ?JSONv2 and ?CSV to verify whether URL export formats share identical telemetry."
+    },
+    {
+      "id": "P6",
+      "name": "Service Portal Widget Data Oracle Collection",
+      "art_tests": ["P6 — ServiceNow Service Portal Widget Collection (Simple List)"],
+      "drop_subdir": "telemetry/P6",
+      "tables_to_export": ["syslog_transaction", "syslog"],
+      "notes": "Invokes /api/now/sp/widget/widget-simple-list with table parameter; inspect URL vs. body logging."
+    },
+    {
+      "id": "P7",
+      "name": "Attachment Download (Attachment API and sys_attachment.do)",
+      "art_tests": [
+        "P7a — ServiceNow Attachment Download via Attachment REST API",
+        "P7b — ServiceNow Attachment Download via sys_attachment.do Processor"
+      ],
+      "drop_subdir": "telemetry/P7",
+      "tables_to_export": ["syslog_transaction", "sysevent", "sys_audit"],
+      "notes": "Compare P7a vs P7b in sysevent (name=attachment.read) and syslog_transaction."
+    },
+    {
+      "id": "P8",
+      "name": "Raw Attachment Chunk Read via sys_attachment_doc",
+      "art_tests": ["P8 — ServiceNow Raw Attachment Chunk Read via sys_attachment_doc Table API"],
+      "drop_subdir": "telemetry/P8",
+      "tables_to_export": ["syslog_transaction", "sysevent"],
+      "notes": "Key test: verify whether reading sys_attachment_doc directly bypasses sysevent attachment.read."
+    },
+    {
+      "id": "P9",
+      "name": "Legacy Direct SOAP Web Service Collection",
+      "art_tests": ["P9 — ServiceNow Direct SOAP Web Service Collection (getRecords)"],
+      "drop_subdir": "telemetry/P9",
+      "tables_to_export": ["syslog_transaction"],
+      "notes": "Check if SOAP action/query filters appear in syslog_transaction."
+    },
+    {
+      "id": "P10",
+      "name": "Report and Export Set Bulk Extraction",
+      "art_tests": ["P10 — ServiceNow Report Definition Creation and Export (sys_report)"],
+      "drop_subdir": "telemetry/P10",
+      "tables_to_export": ["syslog_transaction", "sys_audit", "sys_report_stats", "sys_export_history"],
+      "notes": "Creates a synthetic test report record, queries it, and deletes it in cleanup."
+    },
+    {
+      "id": "P11",
+      "name": "Server-Side Scripted Table Extraction (GlideRecord)",
+      "art_tests": ["P11 — ServiceNow Server-Side GlideRecord Extraction (Fix Script / Background Script)"],
+      "drop_subdir": "telemetry/P11",
+      "tables_to_export": ["syslog_transaction", "syslog", "sys_audit"],
+      "notes": "Manual/admin-scoped validation for sys.scripts.do and automated Fix Script record creation + cleanup."
+    }
+  ]
+}

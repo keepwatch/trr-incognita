@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Raw captured telemetry from lab/instance runs (keep .gitkeep only)
+research/trr*/*/telemetry/*
+!research/trr*/*/telemetry/.gitkeep
+
+# Generated upstream staging output
+upstream/
+
+# Local secrets and per-platform environment files (e.g., env/snow.env)
+.env
+.env.*
+env/*.env
+env/.env*
+env/*_state.json
+*.local.json
+*.local.yaml
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

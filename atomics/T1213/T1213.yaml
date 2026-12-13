@@ -1,0 +1,503 @@
+attack_technique: T1213
+display_name: "Data from Information Repositories"
+
+# Staging reference: TRR9001 (ServiceNow — snow)
+# Empirically validated against ServiceNow Brazil release.
+# Run ONLY against an authorized non-production test instance (e.g., PDI).
+# REST tests use SNOW_API_KEY (x-sn-apikey); legacy *.do / SOAP tests use SNOW_COOKIE.
+# Never commit real tenant hostnames, credentials, API keys, or session cookies.
+
+atomic_tests:
+  - name: "TRR9001.SNOW.A — ServiceNow REST Table API Collection"
+    description: |
+      Queries a bounded slice of records from a ServiceNow repository table (default: kb_knowledge)
+      via the native REST Table API (/api/now/table/{table}). Also validated against
+      sys_attachment_doc for raw Base64 attachment chunk extraction. Observed telemetry on
+      ServiceNow Brazil: syslog_transaction (type=rest, query params stripped on data tables);
+      kb_use, sysevent, and sys_audit record no entries.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table to query (e.g., kb_knowledge or sys_attachment_doc).
+        type: string
+        default: kb_knowledge
+      record_limit:
+        description: Maximum number of records to retrieve.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (bound to a Table API Access Policy) in the environment.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.A START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/#{table_name}?sysparm_limit=#{record_limit}&sysparm_fields=sys_id,number,short_description"
+        echo "[TRR9001.SNOW.A END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only query; no instance state modified."
+
+  - name: "TRR9001.SNOW.A — ServiceNow Raw Attachment Chunk Collection via sys_attachment_doc Table API"
+    description: |
+      Queries raw Base64-encoded 4 KB attachment data chunks directly from sys_attachment_doc via
+      the REST Table API rather than /api/now/attachment or sys_attachment.do. Empirically
+      validated as an itil-role user on ServiceNow Brazil: produces syslog_transaction (type=rest,
+      url=/api/now/table/sys_attachment_doc with target sys_id stripped) and zero sysevent
+      (attachment.read) records.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      attachment_sys_id:
+        description: sys_id of a benign test attachment record in sys_attachment.
+        type: string
+        default: 00000000000000000000000000000000
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, SNOW_API_KEY set, and a valid test attachment_sys_id on the instance.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ] && [ "#{attachment_sys_id}" != "00000000000000000000000000000000" ]
+        get_prereq_command: |
+          echo "Export SNOW_API_KEY and provide a benign test attachment_sys_id from sys_attachment."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.A-DOC START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/sys_attachment_doc?sysparm_query=sys_attachment=#{attachment_sys_id}^ORDERBYposition&sysparm_fields=sys_id,position,length&sysparm_limit=5"
+        echo "[TRR9001.SNOW.A-DOC END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only chunk metadata query; no instance state modified."
+
+  - name: "TRR9001.SNOW.B — ServiceNow REST Batch API Encapsulated Collection"
+    description: |
+      Encapsulates a GET /api/now/table/{table} request inside a POST /api/now/v1/batch JSON
+      payload. Empirically validated on ServiceNow Brazil: writes only a single outer
+      syslog_transaction row (type=batch_rest, url=/api/now/v1/batch?) with zero child transaction
+      entries, concealing the target table name from URL logs.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table queried inside the batch payload.
+        type: string
+        default: kb_knowledge
+      record_limit:
+        description: Maximum number of records per batched sub-request.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY bound to both Batch API (api_path=now/batch) and Table API policies.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.B START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -X POST \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"batch_request_id\":\"atomic-t1213-batch\",\"rest_requests\":[{\"id\":\"req1\",\"method\":\"GET\",\"url\":\"/api/now/table/#{table_name}?sysparm_limit=#{record_limit}&sysparm_fields=sys_id,number,short_description\",\"headers\":[{\"name\":\"Accept\",\"value\":\"application/json\"},{\"name\":\"x-sn-apikey\",\"value\":\"${SNOW_API_KEY}\"}]}]}" \
+          "#{instance_url}/api/now/v1/batch"
+        echo "[TRR9001.SNOW.B END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only query; no instance state modified."
+
+  - name: "TRR9001.SNOW.C — ServiceNow GraphQL API Query Collection"
+    description: |
+      Executes a bounded GlideRecord_Query read against ServiceNow's GraphQL endpoint
+      (/api/now/graphql). Empirically validated on ServiceNow Brazil: returns live table records
+      while logging only syslog_transaction (type=rest, url=/api/now/graphql?) with neither the
+      queried table nor GraphQL query body recorded.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table for the GlideRecord_Query GraphQL query.
+        type: string
+        default: kb_knowledge
+      record_limit:
+        description: Maximum number of records to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY bound to a GraphQL API Access Policy.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.C START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -X POST \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"query\":\"query { GlideRecord_Query { #{table_name}(pagination: { limit: #{record_limit}, offset: 0 }) { _results { sys_id { value } short_description { value } } } } }\"}" \
+          "#{instance_url}/api/now/graphql"
+        echo "[TRR9001.SNOW.C END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only query; no instance state modified."
+
+  - name: "TRR9001.SNOW.D — ServiceNow Direct URL Export Processor Collection (JSONv2, CSV, and XML)"
+    description: |
+      Exports a bounded slice of table records via ServiceNow's legacy UI list export processors
+      (/{table}_list.do?JSONv2, ?CSV, and ?XML), bypassing /api/now/* REST API Access Policies.
+      Requires a session cookie (x-sn-apikey is rejected). Empirically observed on ServiceNow
+      Brazil: syslog_transaction records url=/{table}_list.do (query string stripped) with
+      type=json for ?JSONv2 and type=export for ?CSV/?XML.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table to export.
+        type: string
+        default: kb_knowledge
+      record_limit:
+        description: Maximum number of records to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and an authorized test session cookie in SNOW_COOKIE (x-sn-apikey is not accepted on *.do processors).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_COOKIE:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_COOKIE='JSESSIONID=...; ...' for your authorized test user."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.D-JSONv2 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          "#{instance_url}/#{table_name}_list.do?JSONv2&sysparm_record_count=#{record_limit}"
+        echo "[TRR9001.SNOW.D-CSV START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          "#{instance_url}/#{table_name}_list.do?CSV&sysparm_record_count=#{record_limit}"
+        echo "[TRR9001.SNOW.D-XML START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          "#{instance_url}/#{table_name}_list.do?XML&sysparm_record_count=#{record_limit}"
+        echo "[TRR9001.SNOW.D END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only export queries; no instance state modified."
+
+  - name: "TRR9001.SNOW.E — ServiceNow Service Portal Page and Widget Collection"
+    description: |
+      Retrieves repository table data through the Service Portal REST intermediary via
+      GET /api/now/sp/page?id=list&table={table} and POST /api/now/sp/widget/{widget_sys_id}.
+      Empirically validated on ServiceNow Brazil: query parameters are preserved in
+      syslog_transaction.url (unlike Table API), and public=true widgets (e.g., widget-simple-list)
+      also accept unauthenticated guest POST requests.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table passed to the Service Portal list page/widget.
+        type: string
+        default: kb_knowledge
+      widget_sys_id:
+        description: sys_id of the target sp_widget (default is out-of-the-box widget-simple-list).
+        type: string
+        default: 5b255672cb03020000f8d856634c9c28
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY bound to a Service Portal API Access Policy (api_path=now/sp).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.E START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -o /dev/null -w "SP_PAGE_HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/sp/page?id=list&table=#{table_name}"
+        curl -sS -w "\nSP_WIDGET_HTTP:%{http_code}\n" \
+          -X POST \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"table\":\"#{table_name}\",\"t\":\"#{table_name}\"}" \
+          "#{instance_url}/api/now/sp/widget/#{widget_sys_id}?t=#{table_name}&maximum_entries=5"
+        echo "[TRR9001.SNOW.E END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only Service Portal queries; no instance state modified."
+
+  - name: "TRR9001.SNOW.F — ServiceNow Attachment REST API Download"
+    description: |
+      Downloads a benign test attachment binary via the REST Attachment API
+      (/api/now/attachment/{attachment_sys_id}/file). Empirically validated on ServiceNow Brazil:
+      logs syslog_transaction (type=rest, url=/api/now/attachment/{sys_id}/file?, output_length)
+      and produces ZERO sysevent (attachment.read) records by default.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      attachment_sys_id:
+        description: sys_id of a benign test attachment record in sys_attachment.
+        type: string
+        default: 00000000000000000000000000000000
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, SNOW_API_KEY (Attachment API policy), and a valid test attachment_sys_id.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ] && [ "#{attachment_sys_id}" != "00000000000000000000000000000000" ]
+        get_prereq_command: |
+          echo "Export SNOW_API_KEY and pass a benign test attachment_sys_id from sys_attachment."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.F START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -o /dev/null -w "HTTP_STATUS:%{http_code} BYTES:%{size_download}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          "#{instance_url}/api/now/attachment/#{attachment_sys_id}/file"
+        echo "[TRR9001.SNOW.F END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only attachment download discarded to /dev/null; no instance state modified."
+
+  - name: "TRR9001.SNOW.G — ServiceNow Legacy UI Attachment Processor Download (sys_attachment.do)"
+    description: |
+      Downloads a benign test attachment binary via the legacy UI processor
+      (/sys_attachment.do?sys_id={attachment_sys_id}) using a session cookie (x-sn-apikey is
+      rejected). Empirically validated on ServiceNow Brazil: produces the exact inverse telemetry
+      of Attachment REST API — writes a sysevent (name=attachment.read, filename, parent table)
+      and ZERO syslog_transaction rows.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      attachment_sys_id:
+        description: sys_id of a benign test attachment record in sys_attachment.
+        type: string
+        default: 00000000000000000000000000000000
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, SNOW_COOKIE set, and a valid test attachment_sys_id.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_COOKIE:-}" ] && [ "#{attachment_sys_id}" != "00000000000000000000000000000000" ]
+        get_prereq_command: |
+          echo "Export SNOW_COOKIE and pass a benign test attachment_sys_id from sys_attachment."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.G START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -L -o /dev/null -w "HTTP_STATUS:%{http_code} BYTES:%{size_download}\n" \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          "#{instance_url}/sys_attachment.do?sys_id=#{attachment_sys_id}"
+        echo "[TRR9001.SNOW.G END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only attachment download discarded to /dev/null; no instance state modified."
+
+  - name: "TRR9001.SNOW.H — ServiceNow Direct SOAP Web Service Collection (getRecords)"
+    description: |
+      Queries a bounded slice of table records via ServiceNow's legacy Direct SOAP Web Service
+      endpoint (POST /{table}.do?SOAP with a getRecords envelope) using a session cookie.
+      Empirically validated on ServiceNow Brazil: browser session cookies authenticate SOAP
+      requests directly (x-sn-apikey is rejected), logging syslog_transaction (type=soap,
+      url=/{table}.do) with SOAPAction and XML filters omitted.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table to query via Direct SOAP Web Service.
+        type: string
+        default: kb_knowledge
+      record_limit:
+        description: Maximum number of records to request via __limit.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and an authorized test session cookie in SNOW_COOKIE (user with soap_query/table read access).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_COOKIE:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_COOKIE='JSESSIONID=...; ...' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.H START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -X POST \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          -H "Content-Type: text/xml; charset=utf-8" \
+          -H "SOAPAction: http://www.service-now.com/#{table_name}/getRecords" \
+          -d "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:tbl=\"http://www.service-now.com/#{table_name}\"><soapenv:Header/><soapenv:Body><tbl:getRecords><__limit>#{record_limit}</__limit></tbl:getRecords></soapenv:Body></soapenv:Envelope>" \
+          "#{instance_url}/#{table_name}.do?SOAP"
+        echo "[TRR9001.SNOW.H END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only SOAP query; no instance state modified."
+
+  - name: "TRR9001.SNOW.I — ServiceNow Report Definition Staging (sys_report)"
+    description: |
+      Creates a harmless synthetic report definition in sys_report targeting a repository table and
+      deletes it on cleanup. Empirically validated on ServiceNow Brazil: unlike stateless read
+      procedures, report staging writes sys_audit records (tablename=sys_report, fieldname=name and
+      DELETED) in addition to syslog_transaction.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table referenced by the synthetic report.
+        type: string
+        default: kb_knowledge
+      report_title:
+        description: Unique title for the synthetic test report.
+        type: string
+        default: ATOMIC_T1213_TEST_REPORT
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3 (for JSON sys_id extraction), and SNOW_ADMIN_API_KEY (or report_admin key).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR9001.SNOW.I START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"title\":\"#{report_title}\",\"table\":\"#{table_name}\",\"type\":\"list\",\"field_list\":\"number,short_description\"}" \
+          "#{instance_url}/api/now/table/sys_report")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_REPORT_SYS_ID=${SYS_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1213_report_sys_id
+        echo "[TRR9001.SNOW.I END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1213_report_sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1213_report_sys_id)
+          if [ -n "${SYS_ID}" ]; then
+            curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+              "#{instance_url}/api/now/table/sys_report/${SYS_ID}" >/dev/null
+          fi
+          rm -f /tmp/atomic_t1213_report_sys_id
+        fi
+
+  - name: "TRR9001.SNOW.J — ServiceNow Server-Side GlideRecord Extraction (Background Script)"
+    description: |
+      Validates privileged server-side JavaScript table extraction via Background Scripts
+      (/sys.scripts.do) using GlideRecord (which bypasses table ACLs and kb_use). Empirically
+      validated on ServiceNow Brazil: verbatim script source is recorded across syslog
+      (source=ScriptBackgroundCheck), syslog_transaction (type=other, url=/sys.scripts.do?...&script=...),
+      and sys_script_execution_history (executed_by, script, result, transaction).
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      table_name:
+        description: Target repository table to query with GlideRecord.
+        type: string
+        default: kb_knowledge
+      record_limit:
+        description: Maximum number of records to read in the validation script.
+        type: integer
+        default: 5
+    executor:
+      name: manual
+      steps: |
+        1. Log in to #{instance_url} as an authorized admin test user and note the UTC start timestamp.
+        2. Navigate to System Definition > Scripts - Background (#{instance_url}/sys.scripts.do).
+        3. Execute this read-only bounded validation snippet:
+             var gr = new GlideRecord('#{table_name}');
+             gr.setLimit(#{record_limit});
+             gr.query();
+             var ids = [];
+             while (gr.next()) { ids.push(gr.getUniqueValue()); }
+             gs.info('ATOMIC_T1213_P11_COUNT=' + ids.length);
+        4. Confirm the output prints "*** Script: ATOMIC_T1213_P11_COUNT=..." and inspect matching records in syslog (source=ScriptBackgroundCheck), syslog_transaction (url CONTAINS sys.scripts.do), and sys_script_execution_history.
+        5. Cleanup: no instance records were created or modified.

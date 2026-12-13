@@ -1,0 +1,50 @@
+attack_technique: T0000
+display_name: "Example Technique Name"
+
+# Staging reference: TRR9000 (ServiceNow)
+# Replace placeholder input_arguments with an authorized test instance (e.g., PDI).
+# Never commit real tenant hostnames, credentials, or session tokens.
+
+atomic_tests:
+  - name: "P1 — ServiceNow Example Validation Test"
+    description: |
+      Safe validation test for candidate procedure P1 on ServiceNow.
+      Queries a bounded slice of records using placeholder credentials from environment variables.
+      Expected telemetry: syslog_transaction (verify empirically).
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      username:
+        description: ServiceNow test account username.
+        type: string
+        default: atomic_test_user
+      table_name:
+        description: Target ServiceNow table to query.
+        type: string
+        default: kb_knowledge
+      record_limit:
+        description: Maximum records to retrieve (kept small for safe validation).
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_PASSWORD environment variable set for the authorized test instance.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_PASSWORD:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_PASSWORD='<test-user-password>' before running this test."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -u "#{username}:${SNOW_PASSWORD}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/#{table_name}?sysparm_limit=#{record_limit}"
+      cleanup_command: |
+        echo "Read-only query; no instance state modified."

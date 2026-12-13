@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "trrs": [
+    {
+      "id": "TRR9001",
+      "title": "Data from Information Repositories (ServiceNow)",
+      "platform": "snow",
+      "external_ids": ["T1213"],
+      "tactics": ["Collection"],
+      "status": "assembled",
+      "candidates": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8",
+        "P9",
+        "P10",
+        "P11"
+      ],
+      "procedures": {
+        "A": "REST Table API Collection",
+        "B": "REST Batch API Encapsulated Collection",
+        "C": "GraphQL API Query Collection",
+        "D": "Direct URL Export Processor Collection",
+        "E": "Service Portal Page and Widget Collection",
+        "F": "Attachment REST API Download",
+        "G": "Legacy UI Attachment Processor Download",
+        "H": "Direct SOAP Web Service Collection",
+        "I": "Report Definition Staging and Extraction",
+        "J": "Server-Side Scripted Table Extraction"
+      },
+      "candidate_map": {
+        "A": ["P1", "P8", "P3"],
+        "B": ["P2"],
+        "C": ["P4"],
+        "D": ["P5a", "P5b", "P5c"],
+        "E": ["P6"],
+        "F": ["P7a"],
+        "G": ["P7b"],
+        "H": ["P9"],
+        "I": ["P10"],
+        "J": ["P11"]
+      },
+      "atomics": ["atomics/T1213/T1213.yaml"]
+    }
+  ]
+}

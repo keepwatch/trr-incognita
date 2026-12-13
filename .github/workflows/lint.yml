@@ -1,0 +1,25 @@
+name: Lint Research & Atomics
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Lint assembled TRRs
+        run: python3 tools/trr_lint.py
+
+      - name: Lint Atomic Red Team YAMLs
+        run: python3 tools/art_lint.py

@@ -1,0 +1,60 @@
+{
+  "_comment": "Extensible platform registry combining TIRED Labs codes with custom TSI/SaaS products. Set upstream_registered to false for codes not yet in tired-labs/techniques/platforms.json.",
+  "platforms": {
+    "win": {
+      "name": "Windows",
+      "art_platforms": ["windows"],
+      "upstream_registered": true
+    },
+    "lin": {
+      "name": "Linux",
+      "art_platforms": ["linux"],
+      "upstream_registered": true
+    },
+    "mac": {
+      "name": "macOS",
+      "art_platforms": ["macos"],
+      "upstream_registered": true
+    },
+    "ad": {
+      "name": "Active Directory",
+      "art_platforms": ["windows"],
+      "upstream_registered": true
+    },
+    "aws": {
+      "name": "AWS",
+      "art_platforms": ["iaas:aws"],
+      "upstream_registered": true
+    },
+    "azr": {
+      "name": "Azure",
+      "art_platforms": ["iaas:azure", "azure-ad"],
+      "upstream_registered": true
+    },
+    "gcp": {
+      "name": "Google Cloud Platform",
+      "art_platforms": ["iaas:gcp"],
+      "upstream_registered": true
+    },
+    "exo": {
+      "name": "Exchange Online",
+      "art_platforms": ["office-365"],
+      "upstream_registered": true
+    },
+    "m365": {
+      "name": "Microsoft 365",
+      "art_platforms": ["office-365"],
+      "upstream_registered": true
+    },
+    "k8s": {
+      "name": "Kubernetes",
+      "art_platforms": ["containers"],
+      "upstream_registered": true
+    },
+    "snow": {
+      "name": "ServiceNow",
+      "art_platforms": ["saas"],
+      "upstream_registered": false
+    }
+  }
+}
