@@ -1,9 +1,9 @@
 {
-  "trr_id": "TRR9001",
+  "trr_id": "TRR013EE1",
   "platform": "snow",
   "external_ids": ["T1213"],
   "atomic_file": "atomics/T1213/T1213.yaml",
-  "telemetry_drop_dir": "research/trr9001/snow/telemetry/",
+  "telemetry_drop_dir": "research/trr013ee1/snow/telemetry/",
   "recommended_telemetry_tables": [
     "syslog_transaction",
     "sysevent",

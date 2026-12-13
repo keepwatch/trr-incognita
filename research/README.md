@@ -1,6 +1,6 @@
 # Research Index
 
-Technique Research Reports (TRRs) staged in this repository. Local staging IDs use the `TRR9000+` band and are remapped to `TRR0000` when exported for `tired-labs/techniques`.
+Technique Research Reports (TRRs) staged in this repository. Local staging IDs use collision-free 6-character hex short GUIDs (`TRR<6HEX>`, generated via `python3 tools/trr_lint.py --new-id`) and are remapped automatically to `TRR0000` when exported for `tired-labs/techniques`.
 
 ## Lifecycle Statuses
 
@@ -13,4 +13,4 @@ Technique Research Reports (TRRs) staged in this repository. Local staging IDs u
 
 | ID | Technique | Platform | External IDs | Status | Procedures / Candidates | Atomics |
 | --- | --- | --- | --- | --- | --- | --- |
-| `TRR9001` | [Data from Information Repositories (ServiceNow)](trr9001/snow/README.md) | ServiceNow (`snow`) | `T1213` | `assembled` | 10 procedures (`A`–`J`, from `P1`–`P11`) | [`atomics/T1213/T1213.yaml`](../atomics/T1213/T1213.yaml) |
+| `TRR013EE1` | [Data from Information Repositories (ServiceNow)](trr013ee1/snow/README.md) | ServiceNow (`snow`) | `T1213` | `assembled` | 10 procedures (`A`–`J`, from `P1`–`P11`) | [`atomics/T1213/T1213.yaml`](../atomics/T1213/T1213.yaml) |

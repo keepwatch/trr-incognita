@@ -5,7 +5,7 @@ status: experimental
 description: |
   Base rule capturing individual legacy UI attachment download events
   (sysevent name=attachment.read) emitted by /sys_attachment.do
-  (TRR9001.SNOW.G). Paired with the correlation rule below to identify
+  (TRR013EE1.SNOW.G). Paired with the correlation rule below to identify
   high-volume attachment harvesting by a single user.
 references:
   - https://github.com/tired-labs/techniques
@@ -36,8 +36,8 @@ status: experimental
 description: |
   Detects a single ServiceNow user downloading an unusually high number of
   distinct file attachments within a 5-minute window via /sys_attachment.do
-  (TRR9001.SNOW.G). Tune the threshold and timespan to your environment's
-  baseline. Note: REST Attachment API downloads (TRR9001.SNOW.F) do not emit
+  (TRR013EE1.SNOW.G). Tune the threshold and timespan to your environment's
+  baseline. Note: REST Attachment API downloads (TRR013EE1.SNOW.F) do not emit
   attachment.read events and must be baselined separately on syslog_transaction.
 references:
   - https://github.com/tired-labs/techniques

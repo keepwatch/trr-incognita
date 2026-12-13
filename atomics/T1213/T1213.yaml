@@ -1,14 +1,14 @@
 attack_technique: T1213
 display_name: "Data from Information Repositories"
 
-# Staging reference: TRR9001 (ServiceNow — snow)
+# Staging reference: TRR013EE1 (ServiceNow — snow)
 # Empirically validated against ServiceNow Brazil release.
 # Run ONLY against an authorized non-production test instance (e.g., PDI).
 # REST tests use SNOW_API_KEY (x-sn-apikey); legacy *.do / SOAP tests use SNOW_COOKIE.
 # Never commit real tenant hostnames, credentials, API keys, or session cookies.
 
 atomic_tests:
-  - name: "TRR9001.SNOW.A — ServiceNow REST Table API Collection"
+  - name: "TRR013EE1.SNOW.A — ServiceNow REST Table API Collection"
     description: |
       Queries a bounded slice of records from a ServiceNow repository table (default: kb_knowledge)
       via the native REST Table API (/api/now/table/{table}). Also validated against
@@ -43,16 +43,16 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.A START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.A START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -H "x-sn-apikey: ${SNOW_API_KEY}" \
           -H "Accept: application/json" \
           "#{instance_url}/api/now/table/#{table_name}?sysparm_limit=#{record_limit}&sysparm_fields=sys_id,number,short_description"
-        echo "[TRR9001.SNOW.A END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.A END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only query; no instance state modified."
 
-  - name: "TRR9001.SNOW.A — ServiceNow Raw Attachment Chunk Collection via sys_attachment_doc Table API"
+  - name: "TRR013EE1.SNOW.A — ServiceNow Raw Attachment Chunk Collection via sys_attachment_doc Table API"
     description: |
       Queries raw Base64-encoded 4 KB attachment data chunks directly from sys_attachment_doc via
       the REST Table API rather than /api/now/attachment or sys_attachment.do. Empirically
@@ -83,16 +83,16 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.A-DOC START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.A-DOC START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -H "x-sn-apikey: ${SNOW_API_KEY}" \
           -H "Accept: application/json" \
           "#{instance_url}/api/now/table/sys_attachment_doc?sysparm_query=sys_attachment=#{attachment_sys_id}^ORDERBYposition&sysparm_fields=sys_id,position,length&sysparm_limit=5"
-        echo "[TRR9001.SNOW.A-DOC END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.A-DOC END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only chunk metadata query; no instance state modified."
 
-  - name: "TRR9001.SNOW.B — ServiceNow REST Batch API Encapsulated Collection"
+  - name: "TRR013EE1.SNOW.B — ServiceNow REST Batch API Encapsulated Collection"
     description: |
       Encapsulates a GET /api/now/table/{table} request inside a POST /api/now/v1/batch JSON
       payload. Empirically validated on ServiceNow Brazil: writes only a single outer
@@ -126,7 +126,7 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.B START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.B START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -X POST \
           -H "x-sn-apikey: ${SNOW_API_KEY}" \
@@ -134,11 +134,11 @@ atomic_tests:
           -H "Content-Type: application/json" \
           -d "{\"batch_request_id\":\"atomic-t1213-batch\",\"rest_requests\":[{\"id\":\"req1\",\"method\":\"GET\",\"url\":\"/api/now/table/#{table_name}?sysparm_limit=#{record_limit}&sysparm_fields=sys_id,number,short_description\",\"headers\":[{\"name\":\"Accept\",\"value\":\"application/json\"},{\"name\":\"x-sn-apikey\",\"value\":\"${SNOW_API_KEY}\"}]}]}" \
           "#{instance_url}/api/now/v1/batch"
-        echo "[TRR9001.SNOW.B END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.B END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only query; no instance state modified."
 
-  - name: "TRR9001.SNOW.C — ServiceNow GraphQL API Query Collection"
+  - name: "TRR013EE1.SNOW.C — ServiceNow GraphQL API Query Collection"
     description: |
       Executes a bounded GlideRecord_Query read against ServiceNow's GraphQL endpoint
       (/api/now/graphql). Empirically validated on ServiceNow Brazil: returns live table records
@@ -172,7 +172,7 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.C START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.C START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -X POST \
           -H "x-sn-apikey: ${SNOW_API_KEY}" \
@@ -180,11 +180,11 @@ atomic_tests:
           -H "Content-Type: application/json" \
           -d "{\"query\":\"query { GlideRecord_Query { #{table_name}(pagination: { limit: #{record_limit}, offset: 0 }) { _results { sys_id { value } short_description { value } } } } }\"}" \
           "#{instance_url}/api/now/graphql"
-        echo "[TRR9001.SNOW.C END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.C END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only query; no instance state modified."
 
-  - name: "TRR9001.SNOW.D — ServiceNow Direct URL Export Processor Collection (JSONv2, CSV, and XML)"
+  - name: "TRR013EE1.SNOW.D — ServiceNow Direct URL Export Processor Collection (JSONv2, CSV, and XML)"
     description: |
       Exports a bounded slice of table records via ServiceNow's legacy UI list export processors
       (/{table}_list.do?JSONv2, ?CSV, and ?XML), bypassing /api/now/* REST API Access Policies.
@@ -219,23 +219,23 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.D-JSONv2 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.D-JSONv2 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -H "Cookie: ${SNOW_COOKIE}" \
           "#{instance_url}/#{table_name}_list.do?JSONv2&sysparm_record_count=#{record_limit}"
-        echo "[TRR9001.SNOW.D-CSV START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.D-CSV START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -H "Cookie: ${SNOW_COOKIE}" \
           "#{instance_url}/#{table_name}_list.do?CSV&sysparm_record_count=#{record_limit}"
-        echo "[TRR9001.SNOW.D-XML START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.D-XML START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -H "Cookie: ${SNOW_COOKIE}" \
           "#{instance_url}/#{table_name}_list.do?XML&sysparm_record_count=#{record_limit}"
-        echo "[TRR9001.SNOW.D END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.D END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only export queries; no instance state modified."
 
-  - name: "TRR9001.SNOW.E — ServiceNow Service Portal Page and Widget Collection"
+  - name: "TRR013EE1.SNOW.E — ServiceNow Service Portal Page and Widget Collection"
     description: |
       Retrieves repository table data through the Service Portal REST intermediary via
       GET /api/now/sp/page?id=list&table={table} and POST /api/now/sp/widget/{widget_sys_id}.
@@ -270,7 +270,7 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.E START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.E START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -o /dev/null -w "SP_PAGE_HTTP:%{http_code} BYTES:%{size_download}\n" \
           -H "x-sn-apikey: ${SNOW_API_KEY}" \
           -H "Accept: application/json" \
@@ -282,11 +282,11 @@ atomic_tests:
           -H "Content-Type: application/json" \
           -d "{\"table\":\"#{table_name}\",\"t\":\"#{table_name}\"}" \
           "#{instance_url}/api/now/sp/widget/#{widget_sys_id}?t=#{table_name}&maximum_entries=5"
-        echo "[TRR9001.SNOW.E END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.E END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only Service Portal queries; no instance state modified."
 
-  - name: "TRR9001.SNOW.F — ServiceNow Attachment REST API Download"
+  - name: "TRR013EE1.SNOW.F — ServiceNow Attachment REST API Download"
     description: |
       Downloads a benign test attachment binary via the REST Attachment API
       (/api/now/attachment/{attachment_sys_id}/file). Empirically validated on ServiceNow Brazil:
@@ -316,15 +316,15 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.F START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.F START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -o /dev/null -w "HTTP_STATUS:%{http_code} BYTES:%{size_download}\n" \
           -H "x-sn-apikey: ${SNOW_API_KEY}" \
           "#{instance_url}/api/now/attachment/#{attachment_sys_id}/file"
-        echo "[TRR9001.SNOW.F END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.F END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only attachment download discarded to /dev/null; no instance state modified."
 
-  - name: "TRR9001.SNOW.G — ServiceNow Legacy UI Attachment Processor Download (sys_attachment.do)"
+  - name: "TRR013EE1.SNOW.G — ServiceNow Legacy UI Attachment Processor Download (sys_attachment.do)"
     description: |
       Downloads a benign test attachment binary via the legacy UI processor
       (/sys_attachment.do?sys_id={attachment_sys_id}) using a session cookie (x-sn-apikey is
@@ -355,15 +355,15 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.G START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.G START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -L -o /dev/null -w "HTTP_STATUS:%{http_code} BYTES:%{size_download}\n" \
           -H "Cookie: ${SNOW_COOKIE}" \
           "#{instance_url}/sys_attachment.do?sys_id=#{attachment_sys_id}"
-        echo "[TRR9001.SNOW.G END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.G END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only attachment download discarded to /dev/null; no instance state modified."
 
-  - name: "TRR9001.SNOW.H — ServiceNow Direct SOAP Web Service Collection (getRecords)"
+  - name: "TRR013EE1.SNOW.H — ServiceNow Direct SOAP Web Service Collection (getRecords)"
     description: |
       Queries a bounded slice of table records via ServiceNow's legacy Direct SOAP Web Service
       endpoint (POST /{table}.do?SOAP with a getRecords envelope) using a session cookie.
@@ -398,7 +398,7 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.H START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.H START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
           -X POST \
           -H "Cookie: ${SNOW_COOKIE}" \
@@ -406,11 +406,11 @@ atomic_tests:
           -H "SOAPAction: http://www.service-now.com/#{table_name}/getRecords" \
           -d "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:tbl=\"http://www.service-now.com/#{table_name}\"><soapenv:Header/><soapenv:Body><tbl:getRecords><__limit>#{record_limit}</__limit></tbl:getRecords></soapenv:Body></soapenv:Envelope>" \
           "#{instance_url}/#{table_name}.do?SOAP"
-        echo "[TRR9001.SNOW.H END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.H END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         echo "Read-only SOAP query; no instance state modified."
 
-  - name: "TRR9001.SNOW.I — ServiceNow Report Definition Staging (sys_report)"
+  - name: "TRR013EE1.SNOW.I — ServiceNow Report Definition Staging (sys_report)"
     description: |
       Creates a harmless synthetic report definition in sys_report targeting a repository table and
       deletes it on cleanup. Empirically validated on ServiceNow Brazil: unlike stateless read
@@ -444,7 +444,7 @@ atomic_tests:
       name: bash
       elevation_required: false
       command: |
-        echo "[TRR9001.SNOW.I START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.I START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
         RESP=$(curl -sS -X POST \
           -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
           -H "Accept: application/json" \
@@ -454,7 +454,7 @@ atomic_tests:
         SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
         echo "CREATED_REPORT_SYS_ID=${SYS_ID}"
         echo "${SYS_ID}" > /tmp/atomic_t1213_report_sys_id
-        echo "[TRR9001.SNOW.I END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        echo "[TRR013EE1.SNOW.I END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
       cleanup_command: |
         if [ -f /tmp/atomic_t1213_report_sys_id ]; then
           SYS_ID=$(cat /tmp/atomic_t1213_report_sys_id)
@@ -465,7 +465,7 @@ atomic_tests:
           rm -f /tmp/atomic_t1213_report_sys_id
         fi
 
-  - name: "TRR9001.SNOW.J — ServiceNow Server-Side GlideRecord Extraction (Background Script)"
+  - name: "TRR013EE1.SNOW.J — ServiceNow Server-Side GlideRecord Extraction (Background Script)"
     description: |
       Validates privileged server-side JavaScript table extraction via Background Scripts
       (/sys.scripts.do) using GlideRecord (which bypasses table ACLs and kb_use). Empirically

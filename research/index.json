@@ -2,7 +2,7 @@
   "schema_version": 1,
   "trrs": [
     {
-      "id": "TRR9001",
+      "id": "TRR013EE1",
       "title": "Data from Information Repositories (ServiceNow)",
       "platform": "snow",
       "external_ids": ["T1213"],

@@ -6,7 +6,7 @@ description: |
   or list-page REST endpoints (/api/now/sp/widget/, /api/now/sp/page) passing
   explicit table parameters. Public widgets such as widget-simple-list
   (public=true) have been abused as unauthenticated table read oracles
-  (TRR9001.SNOW.E).
+  (TRR013EE1.SNOW.E).
 references:
   - https://github.com/tired-labs/techniques
 author: Research Contributor

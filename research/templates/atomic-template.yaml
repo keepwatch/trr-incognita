@@ -1,7 +1,7 @@
 attack_technique: T0000
 display_name: "Example Technique Name"
 
-# Staging reference: TRR9000 (ServiceNow)
+# Staging reference: TRR<6HEX> (ServiceNow)
 # Replace placeholder input_arguments with an authorized test instance (e.g., PDI).
 # Never commit real tenant hostnames, credentials, or session tokens.
 

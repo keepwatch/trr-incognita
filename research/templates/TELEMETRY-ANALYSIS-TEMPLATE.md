@@ -1,6 +1,6 @@
 # Stage 2 Telemetry Analysis & Procedure Consolidation: <TRR_ID>
 
-- **Local ID**: `TRR9NNN`
+- **Local ID**: `TRR<6HEX>`
 - **Target Environment**: `<Product release / version, default vs. custom logging settings>`
 - **Execution Date**: `YYYY-MM-DD`
 - **Raw Telemetry Location**: `telemetry/` (local, gitignored — do **not** paste secrets, real tenant URLs, cookies, or customer data here)
@@ -9,7 +9,7 @@
 
 | Candidate | Executed? | Outcome | Observed Telemetry Sources | Key Sanitized Indicators | Merged Into |
 | --- | --- | --- | --- | --- | --- |
-| `P1` | Yes / No | Success / Blocked / Error | | | `TRR9NNN.<PLAT>.A` |
+| `P1` | Yes / No | Success / Blocked / Error | | | `TRR<6HEX>.<PLAT>.A` |
 
 ## Candidate-to-Procedure Consolidation Decisions
 
@@ -17,7 +17,7 @@ Document why each candidate was kept distinct, merged with another candidate, or
 
 | Canonical Procedure | Title | Source Candidates | Consolidation Rationale (Essential Operations & Telemetry) |
 | --- | --- | --- | --- |
-| `TRR9NNN.<PLAT>.A` | | `P1`, `P2` | Explain exact shared backend handler and identical telemetry fields. |
+| `TRR<6HEX>.<PLAT>.A` | | `P1`, `P2` | Explain exact shared backend handler and identical telemetry fields. |
 
 ## Empirical Answers to Stage 1 `[?]` Questions
 
@@ -30,7 +30,7 @@ Document why each candidate was kept distinct, merged with another candidate, or
 
 ## Sanitized Field Observations (for DDMs)
 
-### `TRR9NNN.<PLAT>.A`
+### `TRR<6HEX>.<PLAT>.A`
 ```json
 {
   "table": "example_log",

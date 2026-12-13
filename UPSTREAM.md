@@ -4,7 +4,7 @@ This repository is an intermediate staging workspace. Each completed research ef
 
 | Artifact | Local Staging Path | Upstream Repository | Upstream Target Path |
 | --- | --- | --- | --- |
-| Technique Research Report (TRR) + DDMs | `research/trr9NNN/<platform>/` | [tired-labs/techniques](https://github.com/tired-labs/techniques) | `reports/trr0000/<platform>/` |
+| Technique Research Report (TRR) + DDMs | `research/trr<6hex>/<platform>/` | [tired-labs/techniques](https://github.com/tired-labs/techniques) | `reports/trr0000/<platform>/` |
 | Atomic Red Team validation tests | `atomics/<ATT&CK-ID>/` | [redcanaryco/atomic-red-team](https://github.com/redcanaryco/atomic-red-team) | `atomics/<ATT&CK-ID>/` |
 | Sigma detection rules *(optional)* | `controls/sigma/` | [SigmaHQ/sigma](https://github.com/SigmaHQ/sigma) | `rules/...` by log source |
 
@@ -15,7 +15,7 @@ This repository is an intermediate staging workspace. Each completed research ef
 ## Automated Staging
 
 ```bash
-python3 tools/stage_upstream.py TRR9001
+python3 tools/stage_upstream.py TRR013EE1
 ```
 
 This creates:
@@ -27,7 +27,7 @@ This creates:
 ## 1. TRR → `tired-labs/techniques`
 
 ### What `stage_upstream.py` handles automatically
-1. Remaps local `TRR9NNN` / `trr9nnn` IDs to the mandatory `TRR0000` / `trr0000` placeholder across `README.md`, procedure IDs (`TRR0000.<PLAT>.<LETTER>`), DDM filenames, and DDM embeds.
+1. Remaps local `TRR<6HEX>` / `trr<6hex>` short-GUID IDs to the mandatory `TRR0000` / `trr0000` placeholder across `README.md`, procedure IDs (`TRR0000.<PLAT>.<LETTER>`), DDM filenames, and DDM embeds.
 2. Excludes local-only staging artifacts (`worklog/`, `telemetry/`, and `research/index.json`).
 3. Re-renders DDM PNGs from the remapped JSON files (if headless Chrome/Edge is available) so stamped hashes match.
 4. Re-runs `tools/trr_lint.py` against the staged `trr0000` folder to verify TIRED Labs structure and `TRR-STYLE-GUIDE.md` rules (80-character wrapping, reference-style links, `-` bullets, sequential numbered lists, lowercase underscore asset names).
@@ -48,7 +48,7 @@ This creates:
 
 ### What `stage_upstream.py` handles automatically
 1. Copies `atomics/<ATT&CK-ID>/<ATT&CK-ID>.yaml` and `src/` to `upstream/atomic-red-team/atomics/<ATT&CK-ID>/`.
-2. Strips local staging prefixes (`TRR9NNN.PLAT.X — ` / `P1 — `) from test names and removes internal staging references (`worklog/`, `TRR9NNN`) from comments/descriptions.
+2. Strips local staging prefixes (`TRR<6HEX>.PLAT.X — ` / `P1 — `) from test names and removes internal staging comments (`# Staging reference:`).
 3. Removes hand-assigned `auto_generated_guid` entries on newly authored tests (ART's CI assigns official GUIDs on merge).
 4. Re-runs `tools/art_lint.py` on the staged YAML.
 

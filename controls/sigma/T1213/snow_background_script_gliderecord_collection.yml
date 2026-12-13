@@ -5,7 +5,7 @@ description: |
   Identifies privileged Background Script executions (/sys.scripts.do) recorded
   in syslog (source=ScriptBackgroundCheck) that instantiate GlideRecord or
   GlideSysAttachment against high-value repository tables. Server-side
-  GlideRecord queries bypass table ACLs and kb_use tracking (TRR9001.SNOW.J).
+  GlideRecord queries bypass table ACLs and kb_use tracking (TRR013EE1.SNOW.J).
 references:
   - https://github.com/tired-labs/techniques
 author: Research Contributor

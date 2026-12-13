@@ -1,6 +1,6 @@
-# Stage 1 Hypotheses: TRR9001 — Data from Information Repositories (ServiceNow)
+# Stage 1 Hypotheses: TRR013EE1 — Data from Information Repositories (ServiceNow)
 
-- **Local ID**: `TRR9001`
+- **Local ID**: `TRR013EE1`
 - **External ID**: `T1213`
 - **Product / Platform**: ServiceNow (`snow`)
 - **Status**: `hypothesized`
@@ -18,7 +18,7 @@
 
 ## MECE Candidate Procedures (`P1`–`P11`)
 
-Each candidate targets a distinct ServiceNow architectural interface, servlet/processor, or privilege/ACL boundary. Temporary IDs (`P1`–`P11`) will be consolidated into canonical procedures (`TRR9001.SNOW.A`, `B`, ...) in Stage 2 after empirical telemetry analysis.
+Each candidate targets a distinct ServiceNow architectural interface, servlet/processor, or privilege/ACL boundary. Temporary IDs (`P1`–`P11`) will be consolidated into canonical procedures (`TRR013EE1.SNOW.A`, `B`, ...) in Stage 2 after empirical telemetry analysis.
 
 | Candidate | Proposed Name | Execution Surface / Endpoint | Typical Privileges | Overlap / Merge Suspect | Paired ART Test |
 | --- | --- | --- | --- | --- | --- |

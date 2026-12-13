@@ -4,7 +4,7 @@
 
 | Key | Value |
 | --- | --- |
-| ID | TRR9000 |
+| ID | TRR00000A |
 | External IDs | [T0000] |
 | Tactics | Collection |
 | Platforms | ServiceNow |
@@ -31,9 +31,9 @@ not include detection queries or response playbooks.
 
 | ID | Title | Tactic |
 | --- | --- | --- |
-| TRR9000.SNOW.A | First Canonical Procedure | Collection |
+| TRR00000A.SNOW.A | First Canonical Procedure | Collection |
 
-### Procedure A: First Canonical Procedure (`TRR9000.SNOW.A`)
+### Procedure A: First Canonical Procedure (`TRR00000A.SNOW.A`)
 
 Narrative explanation of prerequisites, execution mechanics, and observed
 telemetry for this distinct execution path. Note any candidate variants or tools
@@ -42,22 +42,22 @@ operations and telemetry.
 
 #### Detection Data Model
 
-![DDM for TRR9000.SNOW.A](ddms/trr9000_snow_a.png)
+![DDM for TRR00000A.SNOW.A](ddms/trr00000a_snow_a.png)
 
 Short summary explaining what the DDM represents, calling out immutable
 chokepoints, telemetry sources, and observability gaps. Source JSON:
-[`ddms/trr9000_snow_a.json`][ddm-a].
+[`ddms/trr00000a_snow_a.json`][ddm-a].
 
 ## Available Emulation Tests
 
 | ID | Link |
 | --- | --- |
-| TRR9000.SNOW.A | [ART T0000][art-t0000] |
+| TRR00000A.SNOW.A | [ART T0000][art-t0000] |
 
 ## References
 
 - [MITRE ATT&CK T0000][T0000]
 
 [T0000]: https://attack.mitre.org/techniques/T0000/
-[ddm-a]: ddms/trr9000_snow_a.json
+[ddm-a]: ddms/trr00000a_snow_a.json
 [art-t0000]: ../../../atomics/T0000/T0000.yaml

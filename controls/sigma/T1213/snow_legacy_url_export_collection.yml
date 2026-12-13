@@ -7,7 +7,7 @@ description: |
   targeting high-value repository tables. These processors bypass /api/now/*
   REST API Access Policies, write zero records to sys_export_set_log, and
   strip export format parameters from syslog_transaction.url on denylisted
-  tables (TRR9001.SNOW.D).
+  tables (TRR013EE1.SNOW.D).
 references:
   - https://github.com/tired-labs/techniques
 author: Research Contributor

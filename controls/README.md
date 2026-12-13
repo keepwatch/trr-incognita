@@ -17,7 +17,7 @@ Effective defense therefore combines **preventive hardening & friction** (disabl
    - Privileged server-side `GlideRecord` reads via Background Scripts (`sys.scripts.do`)
 3. **Volumetric, Velocity & Identity-Context Correlation** — Catch legitimate-interface scraping (`Table API`, `Attachment REST API`, `sys_attachment.do`) via per-user/per-session spikes in `output_length` bytes, distinct `sys_attachment` `instance` IDs (`sysevent` `attachment.read`), `sys_rate_limit_violations`, or off-egress/session-hijack anomalies.
 
-## ServiceNow (`T1213` / `TRR9001`) Artifacts
+## ServiceNow (`T1213` / `TRR013EE1`) Artifacts
 
 | Artifact | Purpose |
 | --- | --- |

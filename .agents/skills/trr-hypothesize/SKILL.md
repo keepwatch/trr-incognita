@@ -16,7 +16,7 @@ Turn a **technique × product** pair into a structured hypothesis set and runnab
 
 - Target technique (e.g., MITRE ATT&CK ID `T1213` or a platform-native behavior)
 - Target product and platform code from `platforms.json` (e.g., ServiceNow / `snow`)
-- Next available local TRR ID (`TRR9001+`) in `research/index.json`
+- Fresh 6-hex short-GUID local TRR ID generated via `python3 tools/trr_lint.py --new-id` (e.g., `TRR013EE1`)
 
 ## Process
 
@@ -27,7 +27,7 @@ Investigate primary sources before proposing procedures:
 - **Red team reports & security research** (e.g., MDSec, vendor advisories, offensive blogs) showing real-world abuse paths on the product.
 - **Product architecture & logging documentation** (check `docs/platforms/<product>.md` if present): APIs, UI processors, scripting/automation engines, RBAC/ACL controls, and native telemetry tables/streams (noting default-on vs. opt-in logging).
 
-Record sourced findings in `research/trr9NNN/<platform>/worklog/background.md`. Separate documented facts (with links/titles) from inferences marked `[?]`.
+Record sourced findings in `research/trr<6hex>/<platform>/worklog/background.md`. Separate documented facts (with links/titles) from inferences marked `[?]`.
 
 ### 2. Propose MECE Candidate Procedures (`P1..Pn`)
 Enumerate all realistic ways an adversary can execute the technique on this product, grouped into **mutually exclusive, collectively exhaustive (MECE)** candidate procedures:
@@ -42,15 +42,15 @@ For each candidate (`P1..Pn`), hypothesize:
 - Likely observability gaps or default-off logging traps.
 - What empirical difference in telemetry would confirm two candidates are **distinct** vs. **equivalent** (should merge in Stage 2).
 
-Save steps 2–3 in `research/trr9NNN/<platform>/worklog/hypotheses.md` (starting from `research/templates/HYPOTHESES-TEMPLATE.md`).
+Save steps 2–3 in `research/trr<6hex>/<platform>/worklog/hypotheses.md` (starting from `research/templates/HYPOTHESES-TEMPLATE.md`).
 
 ### 4. Build Atomic Red Team Validation Tests
 Create ART-formatted tests covering every candidate procedure:
 - Path: `atomics/<ATT&CK-ID>/<ATT&CK-ID>.yaml` plus helper scripts under `atomics/<ATT&CK-ID>/src/` when needed.
 - Follow the ART schema (`attack_technique`, `display_name`, `atomic_tests[]` with `supported_platforms`, `input_arguments`, `dependency_executor_name`/`dependencies` or `prereq_command`, `executor`, `cleanup_command`).
 - Use **safe, non-destructive fixtures** (e.g., synthetic test records/articles or read-only queries against a designated target) and placeholder defaults (`https://dev00000.service-now.com`, `example.com`). Never hardcode real tenant URLs or credentials.
-- Map each candidate (`P1..Pn`) to its ART test name, expected telemetry tables to collect, and any manual UI/browser steps in `research/trr9NNN/<platform>/worklog/test-manifest.json`.
-- Create `research/trr9NNN/<platform>/telemetry/.gitkeep` as the drop location for captured logs.
+- Map each candidate (`P1..Pn`) to its ART test name, expected telemetry tables to collect, and any manual UI/browser steps in `research/trr<6hex>/<platform>/worklog/test-manifest.json`.
+- Create `research/trr<6hex>/<platform>/telemetry/.gitkeep` as the drop location for captured logs.
 
 ### 5. Register & Validate
 - Add or update the entry in `research/index.json` with `"status": "hypothesized"` and update `research/README.md`.
@@ -61,4 +61,4 @@ Create ART-formatted tests covering every candidate procedure:
 Present the operator with:
 1. Summary of the MECE candidate procedures (`P1..Pn`) and key open telemetry questions (`[?]`).
 2. Exact execution prerequisites (roles, test fixture setup, environment variables / `input_arguments`).
-3. Which telemetry sources/tables to export into `research/trr9NNN/<platform>/telemetry/<candidate>/` after running each test.
+3. Which telemetry sources/tables to export into `research/trr<6hex>/<platform>/telemetry/<candidate>/` after running each test.

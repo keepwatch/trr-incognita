@@ -1,13 +1,13 @@
-# Stage 2 Telemetry Analysis & Procedure Consolidation: TRR9001
+# Stage 2 Telemetry Analysis & Procedure Consolidation: TRR013EE1
 
-- **Local ID**: `TRR9001`
+- **Local ID**: `TRR013EE1`
 - **External ID**: `T1213` (Data from Information Repositories)
 - **Target Environment**: ServiceNow Brazil release (`glide-brazil-08-25-2026__patch2m-11-05-2026_11-18-2026_1514.zip`), default instance logging configuration
 - **Execution Dates**: `2026-12-12` to `2026-12-13` (UTC)
 - **Test Accounts**:
   - `t1213_user`: low-privilege test user granted `itil`, `report_user`, `soap_query` (plus REST API Key `x-sn-apikey` and temporary browser session cookie)
   - `t1213_admin`: `admin` account (REST API Key for telemetry collection, `P10` report staging, and interactive `P11` Background Script execution)
-- **Raw Telemetry Location**: `research/trr9001/snow/telemetry/` (local, gitignored — all values below are sanitized)
+- **Raw Telemetry Location**: `research/trr013ee1/snow/telemetry/` (local, gitignored — all values below are sanitized)
 
 ---
 
@@ -15,19 +15,19 @@
 
 | Candidate | Endpoint / Surface Tested | Auth Mode | Outcome | Observed Telemetry Sources | Key Sanitized Indicators | Merged Into |
 | --- | --- | --- | --- | --- | --- | --- |
-| `P1` | `GET /api/now/table/kb_knowledge` | `x-sn-apikey` (`t1213_user`) | HTTP 200 (1 row) | `syslog_transaction` (1 row); `kb_use=0`, `sys_audit=0`, `sysevent=0` | `type="rest"`, `url="/api/now/table/kb_knowledge"` *(query params stripped)*, `output_length="142"` | `TRR9001.SNOW.A` |
-| `P8` | `GET /api/now/table/sys_attachment_doc` | `x-sn-apikey` (`t1213_user` & `t1213_admin`) | HTTP 200 (5 chunks — **succeeded as `itil`!**) | `syslog_transaction` (1 row); **`sysevent=0`** | `type="rest"`, `url="/api/now/table/sys_attachment_doc"` *(query params stripped — target `sys_id` hidden)*, `output_length="397"` | `TRR9001.SNOW.A` |
-| `P3` | `GET /api/now/v1/knowledge/search/facets` & `/api/sn_km_api/knowledge/articles` | `x-sn-apikey` (`t1213_user`) | `now/knowledge` HTTP 200; `sn_km_api` HTTP 401 | `syslog_transaction` (1 row); `kb_use=0`, `ts_query_kb=0` | `type="rest"`, `url="/api/now/v1/knowledge/search/facets?query=email"` | `TRR9001.SNOW.A` *(REST variant noted)* |
-| `P2` | `POST /api/now/v1/batch` (wrapping Table API GET) | `x-sn-apikey` (`t1213_user`) | HTTP 200 (`sub=200`, 192B) | `syslog_transaction` (**1 row only**); `kb_use=0` | **`type="batch_rest"`**, `url="/api/now/v1/batch?"`, `output_length="1196"`. **Zero child rows** for `kb_knowledge` | `TRR9001.SNOW.B` |
-| `P4` | `POST /api/now/graphql` (`GlideRecord_Query`) | `x-sn-apikey` (`t1213_user`) | HTTP 200 (live `kb_knowledge` JSON) | `syslog_transaction` (1 row); `kb_use=0`, `syslog=0` | `type="rest"`, `url="/api/now/graphql?"`, `output_length="191"`. Query & table name absent | `TRR9001.SNOW.C` |
-| `P5a` | `GET /kb_knowledge_list.do?JSONv2` | Session Cookie (`t1213_user`) | HTTP 200 (1 row, 1,454B) | `syslog_transaction` (1 row); `sys_export_set_log=0`, `kb_use=0` | **`type="json"`**, `url="/kb_knowledge_list.do"` *(query params stripped)* | `TRR9001.SNOW.D` |
-| `P5b` / `P5c` | `GET /kb_knowledge_list.do?CSV` & `?XML` | Session Cookie (`t1213_user`) | HTTP 200 | `syslog_transaction` (1 row each); `sys_export_set_log=0`, `kb_use=0` | **`type="export"`**, `url="/kb_knowledge_list.do"` *(query params stripped)* | `TRR9001.SNOW.D` |
-| `P6` | `GET /api/now/sp/page?id=list&table=kb_knowledge` & `POST /api/now/sp/widget/{sys_id}` | `x-sn-apikey` (`t1213_user`) & unauth (`guest`) | `page` HTTP 200 (39,483B); `widget` HTTP 201 (auth & `guest`) | `syslog_transaction` (3 rows); `syslog` (2 rows); `kb_use=0` | `type="rest"`, `url="/api/now/sp/page?id=list&table=kb_knowledge"` *(params kept)*; `syslog`: `ServletErrorListener` | `TRR9001.SNOW.E` |
-| `P7a` | `GET /api/now/attachment/{sys_id}/file` | `x-sn-apikey` (`t1213_user`) | HTTP 200 (106,879B PNG) | `syslog_transaction` (1 row); **`sysevent=0`**, `sys_audit=0` | `type="rest"`, `url="/api/now/attachment/{sys_id}/file?"`, `output_length="106879"` | `TRR9001.SNOW.F` |
-| `P7b` | `GET /sys_attachment.do?sys_id={sys_id}` | Session Cookie (`t1213_user`) | HTTP 200 (106,879B PNG) | **`sysevent` (1 row)**; **`syslog_transaction=0`**, `sys_audit=0` | `sysevent`: `name="attachment.read"`, `table="sys_attachment"`, `instance="{sys_id}"`, `parm1="{file_name}"`, `parm2="{parent_table}"` | `TRR9001.SNOW.G` |
-| `P9` | `POST /kb_knowledge.do?SOAP` (`getRecords`) | Session Cookie (`t1213_user`) | HTTP 200 (`records=True`, 2,019B) | `syslog_transaction` (1 row); `kb_use=0`, `sysevent=0` | **`type="soap"`**, `url="/kb_knowledge.do"` *(`?SOAP` and XML filters absent)*, `output_length="2019"` | `TRR9001.SNOW.H` |
-| `P10` | `POST` & `DELETE /api/now/table/sys_report` | `x-sn-apikey` (`t1213_admin`; `t1213_user` got 403) | HTTP 201 (created & cleaned up) | `syslog_transaction` (2 rows); **`sys_audit` (2 rows)** | `sys_audit`: `tablename="sys_report"`, `fieldname="name"`, `newvalue="ATOMIC_T1213_P10_TEST_REPORT"` (+ `DELETED` on cleanup) | `TRR9001.SNOW.I` |
-| `P11` | `POST /sys.scripts.do` (`GlideRecord('kb_knowledge')`) | Interactive admin session (`t1213_admin`) | Success (`ATOMIC_T1213_P11_COUNT=5`) | `syslog` (2 rows); `syslog_transaction` (2 rows); **`sys_script_execution_history` (1 row)**; `kb_use=0` | Full verbatim script body recorded in `syslog` (`source="ScriptBackgroundCheck"`), `syslog_transaction` (`type="other"`, `url="/sys.scripts.do?...&script=..."`), AND `sys_script_execution_history` (`script`, `result`, `transaction`) | `TRR9001.SNOW.J` |
+| `P1` | `GET /api/now/table/kb_knowledge` | `x-sn-apikey` (`t1213_user`) | HTTP 200 (1 row) | `syslog_transaction` (1 row); `kb_use=0`, `sys_audit=0`, `sysevent=0` | `type="rest"`, `url="/api/now/table/kb_knowledge"` *(query params stripped)*, `output_length="142"` | `TRR013EE1.SNOW.A` |
+| `P8` | `GET /api/now/table/sys_attachment_doc` | `x-sn-apikey` (`t1213_user` & `t1213_admin`) | HTTP 200 (5 chunks — **succeeded as `itil`!**) | `syslog_transaction` (1 row); **`sysevent=0`** | `type="rest"`, `url="/api/now/table/sys_attachment_doc"` *(query params stripped — target `sys_id` hidden)*, `output_length="397"` | `TRR013EE1.SNOW.A` |
+| `P3` | `GET /api/now/v1/knowledge/search/facets` & `/api/sn_km_api/knowledge/articles` | `x-sn-apikey` (`t1213_user`) | `now/knowledge` HTTP 200; `sn_km_api` HTTP 401 | `syslog_transaction` (1 row); `kb_use=0`, `ts_query_kb=0` | `type="rest"`, `url="/api/now/v1/knowledge/search/facets?query=email"` | `TRR013EE1.SNOW.A` *(REST variant noted)* |
+| `P2` | `POST /api/now/v1/batch` (wrapping Table API GET) | `x-sn-apikey` (`t1213_user`) | HTTP 200 (`sub=200`, 192B) | `syslog_transaction` (**1 row only**); `kb_use=0` | **`type="batch_rest"`**, `url="/api/now/v1/batch?"`, `output_length="1196"`. **Zero child rows** for `kb_knowledge` | `TRR013EE1.SNOW.B` |
+| `P4` | `POST /api/now/graphql` (`GlideRecord_Query`) | `x-sn-apikey` (`t1213_user`) | HTTP 200 (live `kb_knowledge` JSON) | `syslog_transaction` (1 row); `kb_use=0`, `syslog=0` | `type="rest"`, `url="/api/now/graphql?"`, `output_length="191"`. Query & table name absent | `TRR013EE1.SNOW.C` |
+| `P5a` | `GET /kb_knowledge_list.do?JSONv2` | Session Cookie (`t1213_user`) | HTTP 200 (1 row, 1,454B) | `syslog_transaction` (1 row); `sys_export_set_log=0`, `kb_use=0` | **`type="json"`**, `url="/kb_knowledge_list.do"` *(query params stripped)* | `TRR013EE1.SNOW.D` |
+| `P5b` / `P5c` | `GET /kb_knowledge_list.do?CSV` & `?XML` | Session Cookie (`t1213_user`) | HTTP 200 | `syslog_transaction` (1 row each); `sys_export_set_log=0`, `kb_use=0` | **`type="export"`**, `url="/kb_knowledge_list.do"` *(query params stripped)* | `TRR013EE1.SNOW.D` |
+| `P6` | `GET /api/now/sp/page?id=list&table=kb_knowledge` & `POST /api/now/sp/widget/{sys_id}` | `x-sn-apikey` (`t1213_user`) & unauth (`guest`) | `page` HTTP 200 (39,483B); `widget` HTTP 201 (auth & `guest`) | `syslog_transaction` (3 rows); `syslog` (2 rows); `kb_use=0` | `type="rest"`, `url="/api/now/sp/page?id=list&table=kb_knowledge"` *(params kept)*; `syslog`: `ServletErrorListener` | `TRR013EE1.SNOW.E` |
+| `P7a` | `GET /api/now/attachment/{sys_id}/file` | `x-sn-apikey` (`t1213_user`) | HTTP 200 (106,879B PNG) | `syslog_transaction` (1 row); **`sysevent=0`**, `sys_audit=0` | `type="rest"`, `url="/api/now/attachment/{sys_id}/file?"`, `output_length="106879"` | `TRR013EE1.SNOW.F` |
+| `P7b` | `GET /sys_attachment.do?sys_id={sys_id}` | Session Cookie (`t1213_user`) | HTTP 200 (106,879B PNG) | **`sysevent` (1 row)**; **`syslog_transaction=0`**, `sys_audit=0` | `sysevent`: `name="attachment.read"`, `table="sys_attachment"`, `instance="{sys_id}"`, `parm1="{file_name}"`, `parm2="{parent_table}"` | `TRR013EE1.SNOW.G` |
+| `P9` | `POST /kb_knowledge.do?SOAP` (`getRecords`) | Session Cookie (`t1213_user`) | HTTP 200 (`records=True`, 2,019B) | `syslog_transaction` (1 row); `kb_use=0`, `sysevent=0` | **`type="soap"`**, `url="/kb_knowledge.do"` *(`?SOAP` and XML filters absent)*, `output_length="2019"` | `TRR013EE1.SNOW.H` |
+| `P10` | `POST` & `DELETE /api/now/table/sys_report` | `x-sn-apikey` (`t1213_admin`; `t1213_user` got 403) | HTTP 201 (created & cleaned up) | `syslog_transaction` (2 rows); **`sys_audit` (2 rows)** | `sys_audit`: `tablename="sys_report"`, `fieldname="name"`, `newvalue="ATOMIC_T1213_P10_TEST_REPORT"` (+ `DELETED` on cleanup) | `TRR013EE1.SNOW.I` |
+| `P11` | `POST /sys.scripts.do` (`GlideRecord('kb_knowledge')`) | Interactive admin session (`t1213_admin`) | Success (`ATOMIC_T1213_P11_COUNT=5`) | `syslog` (2 rows); `syslog_transaction` (2 rows); **`sys_script_execution_history` (1 row)**; `kb_use=0` | Full verbatim script body recorded in `syslog` (`source="ScriptBackgroundCheck"`), `syslog_transaction` (`type="other"`, `url="/sys.scripts.do?...&script=..."`), AND `sys_script_execution_history` (`script`, `result`, `transaction`) | `TRR013EE1.SNOW.J` |
 
 *(Baseline comparison `P3c`: `GET /kb_view.do?sys_kb_id={sys_id}` via `t1213_user` session cookie logged `syslog_transaction` with `type="form"`, `url="/kb_view.do?sys_kb_id={sys_id}"`, `output_length="22497"`.)*
 
@@ -37,16 +37,16 @@
 
 | Canonical Procedure | Title | Source Candidates | Consolidation Rationale (Essential Operations & Telemetry) |
 | --- | --- | --- | --- |
-| `TRR9001.SNOW.A` | REST Table API Collection | `P1`, `P8`, `P3` | `P1` (`kb_knowledge`) and `P8` (`sys_attachment_doc`) traverse the identical REST Table API handler (`syslog_transaction`: `type="rest"`, `url="/api/now/table/{table}"`, query params stripped, `sysevent=0`, `sys_audit=0`). Merging `P8` into `A` keeps procedures tied to execution paths while explicitly documenting `sys_attachment_doc` as an `attachment.read`-bypassing target table. Domain REST read endpoints (`P3` `/api/now/v1/knowledge/...`) share `type="rest"` telemetry with `kb_use=0` and `ts_query_kb=0`. |
-| `TRR9001.SNOW.B` | REST Batch API Encapsulated Collection | `P2` | Kept distinct from `A`: hits the Batch REST dispatcher (`type="batch_rest"`, `url="/api/now/v1/batch?"`) and emits **zero** child `syslog_transaction` rows for encapsulated Table API `GET`s, hiding target table names from URL logs. |
-| `TRR9001.SNOW.C` | GraphQL API Query Collection | `P4` | Kept distinct from `A`: executes via the GraphQL resolver (`GlideRecord_Query`) over `POST /api/now/graphql`, emitting only `url="/api/now/graphql?"` with `type="rest"` and hiding both queried tables and fields. |
-| `TRR9001.SNOW.D` | Direct URL Export Processor Collection | `P5a`, `P5b`, `P5c` | Merged `?JSONv2`, `?CSV`, and `?XML` into one URL-list-processor procedure: all three bypass `/api/now/*` REST Access Policies (rejecting `x-sn-apikey`), require session/Basic auth, hit `/{table}_list.do` (stripping query params in `syslog_transaction.url`), and log `type="json"` (`?JSONv2`) or `type="export"` (`?CSV`/`?XML`). |
-| `TRR9001.SNOW.E` | Service Portal Page and Widget Collection | `P6` | Kept distinct: executes server-side Service Portal widget/page scripts (`/api/now/sp/page`, `/api/now/sp/widget/{sys_id}`), preserves query parameters in `syslog_transaction.url`, emits `syslog` (`ServletErrorListener`) when `portalId` is omitted, and exposes `public=true` widgets to unauthenticated `guest` callers. |
-| `TRR9001.SNOW.F` | Attachment REST API Download | `P7a` | Kept distinct from `G` (`P7b`): downloads binary attachments via `/api/now/attachment/{sys_id}/file` logging ONLY `syslog_transaction` (`type="rest"`, `output_length=<bytes>`) with **`sysevent=0`** (`attachment.read` does not fire). |
-| `TRR9001.SNOW.G` | Legacy UI Attachment Processor Download | `P7b` | Kept distinct from `F` (`P7a`): downloads the exact same binary via `/sys_attachment.do?sys_id={sys_id}` (rejecting `x-sn-apikey`), generating **inverse telemetry** — logs ONLY `sysevent` (`name="attachment.read"`, filename, parent table) and **zero `syslog_transaction` rows**. |
-| `TRR9001.SNOW.H` | Direct SOAP Web Service Collection | `P9` | Kept distinct: invokes the legacy SOAP servlet (`POST /{table}.do?SOAP`), authenticates with a hijacked browser session cookie (rejecting `x-sn-apikey`), and logs `syslog_transaction` with `type="soap"` and `url="/{table}.do"` (XML action/filters absent). |
-| `TRR9001.SNOW.I` | Report Definition Staging and Extraction | `P10` | Kept distinct: write-backed collection/staging mechanism that creates persistent metadata (`sys_report`), uniquely triggering **`sys_audit`** records (`tablename="sys_report"`, `fieldname="name"`/`DELETED`) in addition to `syslog_transaction`. |
-| `TRR9001.SNOW.J` | Server-Side Scripted Table Extraction | `P11` | Kept distinct: privileged internal `GlideRecord` execution (`sys.scripts.do`) bypassing table ACLs and REST/UI query routers, logging verbatim script source across `syslog` (`ScriptBackgroundCheck`), `syslog_transaction` (`type="other"`), and `sys_script_execution_history`. |
+| `TRR013EE1.SNOW.A` | REST Table API Collection | `P1`, `P8`, `P3` | `P1` (`kb_knowledge`) and `P8` (`sys_attachment_doc`) traverse the identical REST Table API handler (`syslog_transaction`: `type="rest"`, `url="/api/now/table/{table}"`, query params stripped, `sysevent=0`, `sys_audit=0`). Merging `P8` into `A` keeps procedures tied to execution paths while explicitly documenting `sys_attachment_doc` as an `attachment.read`-bypassing target table. Domain REST read endpoints (`P3` `/api/now/v1/knowledge/...`) share `type="rest"` telemetry with `kb_use=0` and `ts_query_kb=0`. |
+| `TRR013EE1.SNOW.B` | REST Batch API Encapsulated Collection | `P2` | Kept distinct from `A`: hits the Batch REST dispatcher (`type="batch_rest"`, `url="/api/now/v1/batch?"`) and emits **zero** child `syslog_transaction` rows for encapsulated Table API `GET`s, hiding target table names from URL logs. |
+| `TRR013EE1.SNOW.C` | GraphQL API Query Collection | `P4` | Kept distinct from `A`: executes via the GraphQL resolver (`GlideRecord_Query`) over `POST /api/now/graphql`, emitting only `url="/api/now/graphql?"` with `type="rest"` and hiding both queried tables and fields. |
+| `TRR013EE1.SNOW.D` | Direct URL Export Processor Collection | `P5a`, `P5b`, `P5c` | Merged `?JSONv2`, `?CSV`, and `?XML` into one URL-list-processor procedure: all three bypass `/api/now/*` REST Access Policies (rejecting `x-sn-apikey`), require session/Basic auth, hit `/{table}_list.do` (stripping query params in `syslog_transaction.url`), and log `type="json"` (`?JSONv2`) or `type="export"` (`?CSV`/`?XML`). |
+| `TRR013EE1.SNOW.E` | Service Portal Page and Widget Collection | `P6` | Kept distinct: executes server-side Service Portal widget/page scripts (`/api/now/sp/page`, `/api/now/sp/widget/{sys_id}`), preserves query parameters in `syslog_transaction.url`, emits `syslog` (`ServletErrorListener`) when `portalId` is omitted, and exposes `public=true` widgets to unauthenticated `guest` callers. |
+| `TRR013EE1.SNOW.F` | Attachment REST API Download | `P7a` | Kept distinct from `G` (`P7b`): downloads binary attachments via `/api/now/attachment/{sys_id}/file` logging ONLY `syslog_transaction` (`type="rest"`, `output_length=<bytes>`) with **`sysevent=0`** (`attachment.read` does not fire). |
+| `TRR013EE1.SNOW.G` | Legacy UI Attachment Processor Download | `P7b` | Kept distinct from `F` (`P7a`): downloads the exact same binary via `/sys_attachment.do?sys_id={sys_id}` (rejecting `x-sn-apikey`), generating **inverse telemetry** — logs ONLY `sysevent` (`name="attachment.read"`, filename, parent table) and **zero `syslog_transaction` rows**. |
+| `TRR013EE1.SNOW.H` | Direct SOAP Web Service Collection | `P9` | Kept distinct: invokes the legacy SOAP servlet (`POST /{table}.do?SOAP`), authenticates with a hijacked browser session cookie (rejecting `x-sn-apikey`), and logs `syslog_transaction` with `type="soap"` and `url="/{table}.do"` (XML action/filters absent). |
+| `TRR013EE1.SNOW.I` | Report Definition Staging and Extraction | `P10` | Kept distinct: write-backed collection/staging mechanism that creates persistent metadata (`sys_report`), uniquely triggering **`sys_audit`** records (`tablename="sys_report"`, `fieldname="name"`/`DELETED`) in addition to `syslog_transaction`. |
+| `TRR013EE1.SNOW.J` | Server-Side Scripted Table Extraction | `P11` | Kept distinct: privileged internal `GlideRecord` execution (`sys.scripts.do`) bypassing table ACLs and REST/UI query routers, logging verbatim script source across `syslog` (`ScriptBackgroundCheck`), `syslog_transaction` (`type="other"`), and `sys_script_execution_history`. |
 
 ---
 
@@ -102,7 +102,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 
 ## 6. Sanitized Field Observations (for DDMs)
 
-### `TRR9001.SNOW.A` (REST Table API — `kb_knowledge` & `sys_attachment_doc`)
+### `TRR013EE1.SNOW.A` (REST Table API — `kb_knowledge` & `sys_attachment_doc`)
 ```json
 {
   "table": "syslog_transaction",
@@ -114,7 +114,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.B` (REST Batch API)
+### `TRR013EE1.SNOW.B` (REST Batch API)
 ```json
 {
   "table": "syslog_transaction",
@@ -125,7 +125,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.C` (GraphQL API)
+### `TRR013EE1.SNOW.C` (GraphQL API)
 ```json
 {
   "table": "syslog_transaction",
@@ -136,7 +136,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.D` (Direct URL Export Processors)
+### `TRR013EE1.SNOW.D` (Direct URL Export Processors)
 ```json
 {
   "table": "syslog_transaction",
@@ -147,7 +147,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.E` (Service Portal Page / Widget)
+### `TRR013EE1.SNOW.E` (Service Portal Page / Widget)
 ```json
 {
   "table": "syslog_transaction",
@@ -158,7 +158,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.F` (Attachment REST API)
+### `TRR013EE1.SNOW.F` (Attachment REST API)
 ```json
 {
   "table": "syslog_transaction",
@@ -169,7 +169,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.G` (Legacy UI Attachment Processor — `sys_attachment.do`)
+### `TRR013EE1.SNOW.G` (Legacy UI Attachment Processor — `sys_attachment.do`)
 ```json
 {
   "table": "sysevent",
@@ -182,7 +182,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.H` (Direct SOAP Web Service)
+### `TRR013EE1.SNOW.H` (Direct SOAP Web Service)
 ```json
 {
   "table": "syslog_transaction",
@@ -193,7 +193,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.I` (Report Definition Staging)
+### `TRR013EE1.SNOW.I` (Report Definition Staging)
 ```json
 {
   "table": "sys_audit",
@@ -204,7 +204,7 @@ To evaluate whether opt-in ServiceNow debug properties close the default blind s
 }
 ```
 
-### `TRR9001.SNOW.J` (Server-Side Background Script — `sys.scripts.do`)
+### `TRR013EE1.SNOW.J` (Server-Side Background Script — `sys.scripts.do`)
 ```json
 {
   "syslog": {

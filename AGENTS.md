@@ -7,8 +7,8 @@ Operating guide for AI agents working in `research-test-detect`. Human overview:
 Produce empirically grounded Technique Research Reports (TRRs) and paired Atomic Red Team (ART) validation tests through a two-stage workflow split around external test execution:
 
 - **Stage 1 (`hypothesized`)**: Research a technique × product pair, propose MECE candidate procedures (`P1..Pn`), theorize expected telemetry, and build ART validation tests. → Load [`.agents/skills/trr-hypothesize/SKILL.md`](.agents/skills/trr-hypothesize/SKILL.md).
-- **Execution boundary**: A human or separate harness runs the ART tests in an authorized test environment and drops captured logs into `research/trr9NNN/<platform>/telemetry/<candidate>/`.
-- **Stage 2 (`tested` → `assembled` → `staged`)**: Analyze observed telemetry, merge overlapping candidates into canonical procedures (`TRR9NNN.PLAT.A/B/...`), build Arrows.app DDMs, assemble the TRR, lint cleanly, and stage upstream PR bundles. → Load [`.agents/skills/trr-assemble/SKILL.md`](.agents/skills/trr-assemble/SKILL.md).
+- **Execution boundary**: A human or separate harness runs the ART tests in an authorized test environment and drops captured logs into `research/trr<6hex>/<platform>/telemetry/<candidate>/`.
+- **Stage 2 (`tested` → `assembled` → `staged`)**: Analyze observed telemetry, merge overlapping candidates into canonical procedures (`TRR<6HEX>.PLAT.A/B/...`), build Arrows.app DDMs, assemble the TRR, lint cleanly, and stage upstream PR bundles. → Load [`.agents/skills/trr-assemble/SKILL.md`](.agents/skills/trr-assemble/SKILL.md).
 
 ## Analytical Invariants
 
@@ -26,9 +26,9 @@ Follow these invariants rather than treating any template as a rigid script:
 
 ## Conventions
 
-- **Local TRR IDs**: `TRR9001`, `TRR9002`, ... (`trr9NNN` folder names). Remapped to `TRR0000` when staged for `tired-labs/techniques`.
+- **Local TRR IDs**: Collision-free 6-character hex short GUIDs (`TRR<6HEX>`, e.g., `TRR013EE1`, folder `trr013ee1/`), generated via `python3 tools/trr_lint.py --new-id`. Automatically remapped to `TRR0000` when staged for `tired-labs/techniques`.
 - **Platform codes**: Defined in [`platforms.json`](platforms.json) (e.g., `snow` for ServiceNow, `win`, `lin`, `aws`, `azr`, `gcp`, `k8s`).
-- **Canonical Procedure IDs**: `TRR9NNN.<PLATFORM>.<LETTER>` (e.g., `TRR9001.SNOW.A`), assigned only in Stage 2 after telemetry consolidation.
+- **Canonical Procedure IDs**: `TRR<6HEX>.<PLATFORM>.<LETTER>` (e.g., `TRR013EE1.SNOW.A`), assigned only in Stage 2 after telemetry consolidation.
 - **Lifecycle statuses** in `research/index.json`:
   - `hypothesized` — Stage 1 complete (worklog + ART tests ready for execution; `README.md` and `ddms/` not yet assembled).
   - `tested` — Telemetry collected in `telemetry/` and analyzed in `worklog/telemetry-analysis.md`.
@@ -39,6 +39,9 @@ Follow these invariants rather than treating any template as a rigid script:
 ## Commands
 
 ```bash
+# Generate a fresh 6-hex short-GUID local TRR ID
+python3 tools/trr_lint.py --new-id
+
 # Lint assembled TRRs (skips Stage 1 "hypothesized" entries unless --all is passed)
 python3 tools/trr_lint.py
 
@@ -46,11 +49,11 @@ python3 tools/trr_lint.py
 python3 tools/art_lint.py
 
 # Render Arrows.app DDM JSON to PNG (and stamp source SHA-256)
-python3 tools/render_ddm.py research/trr9NNN/<platform>/ddms/*.json
-python3 tools/render_ddm.py --check research/trr9NNN/<platform>/ddms/*.json
+python3 tools/render_ddm.py research/trr<6hex>/<platform>/ddms/*.json
+python3 tools/render_ddm.py --check research/trr<6hex>/<platform>/ddms/*.json
 
 # Stage upstream PR bundles (tired-labs/techniques + redcanaryco/atomic-red-team)
-python3 tools/stage_upstream.py TRR9001
+python3 tools/stage_upstream.py TRR013EE1
 ```
 
 ## Boundaries

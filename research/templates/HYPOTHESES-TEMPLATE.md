@@ -1,6 +1,6 @@
 # Stage 1 Hypotheses: <TRR_ID> — <Technique Name> (<Product>)
 
-- **Local ID**: `TRR9NNN`
+- **Local ID**: `TRR<6HEX>` *(generate via `python3 tools/trr_lint.py --new-id`)*
 - **External ID(s)**: `T####`
 - **Product / Platform**: `<Product> (<platform_code>)`
 - **Status**: `hypothesized`

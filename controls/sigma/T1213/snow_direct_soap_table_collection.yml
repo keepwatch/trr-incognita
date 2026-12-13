@@ -6,7 +6,7 @@ description: |
   high-value ServiceNow repository tables. Browser session cookies can
   authenticate /{table}.do?SOAP directly without Basic Auth or WS-Security,
   bypassing /api/now/* REST API Access Policies while omitting SOAPAction and
-  XML filter predicates from syslog_transaction (TRR9001.SNOW.H).
+  XML filter predicates from syslog_transaction (TRR013EE1.SNOW.H).
 references:
   - https://github.com/tired-labs/techniques
 author: Research Contributor

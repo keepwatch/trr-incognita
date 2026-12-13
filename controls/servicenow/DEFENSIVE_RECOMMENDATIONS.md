@@ -1,4 +1,4 @@
-# ServiceNow Defensive Recommendations & Hardening (`T1213` / `TRR9001`)
+# ServiceNow Defensive Recommendations & Hardening (`T1213` / `TRR013EE1`)
 
 ## Why Collection Detection Is Opportunistic
 
@@ -12,14 +12,14 @@ The highest-leverage defensive strategy is therefore **preventive hardening pair
 
 ## 1. Attack-Surface Reduction: Disable or Restrict High-Risk Interfaces
 
-| Target Interface (`TRR9001` Procedure) | Why It Matters | Concrete ServiceNow Control |
+| Target Interface (`TRR013EE1` Procedure) | Why It Matters | Concrete ServiceNow Control |
 | --- | --- | --- |
-| **Batch REST API** (`TRR9001.SNOW.B`, `/api/now/v1/batch`) | Conceals all inner target table names from `syslog_transaction` (even with `glide.rest.debug=true`) and multiplies extraction throughput per HTTP request. | Create a targeted **REST API Access Policy** (`sys_api_access_policy`, `api_path=now/batch`) restricting access strictly to approved integration accounts/profiles—or deny all callers if no integrations rely on Batch API. |
-| **GraphQL API** (`TRR9001.SNOW.C`, `/api/now/graphql`) | Hides queried tables and fields inside unlogged POST JSON bodies; `GlideRecord_Query` works out of the box for `itil` users. | Restrict `now/graphql` via `sys_api_access_policy` and tighten GraphQL ACLs (`sys_graphql_schema` / table ACLs) to only the specific schemas and roles required by Next Experience / Workspace. |
-| **Raw `sys_attachment_doc` Table API** (`TRR9001.SNOW.A`) | Empirically readable by low-privilege `itil` users on Brazil; reconstructs attachment binaries while bypassing `sysevent` (`attachment.read`) and stripping target `sys_id` from `syslog_transaction.url`. | Add a table-scoped **REST API Access Policy** or Read ACL denying direct `sys_attachment_doc` Table API access for interactive human roles (allowing only `admin` or dedicated archival service accounts), forcing normal file downloads through audited attachment paths. |
-| **Direct SOAP Web Services** (`TRR9001.SNOW.H`, `/{table}.do?SOAP`) | Bypasses `/api/now/*` REST API Access Policies and empirically accepts stolen browser session cookies (`JSESSIONID`) without Basic Auth or WS-Security. | Configure **SOAP API Access Policies** (`sys_soap_api_access_policy`), strip `soap_query` from human/interactive user roles, and set `glide.soap.require_ws_security = true` (or disable Direct Web Services on tables where legacy SOAP/ODBC is unused). |
-| **Public Service Portal Widgets** (`TRR9001.SNOW.E`, `/api/now/sp/*`) | Widgets with `public=true` (such as `widget-simple-list`) accept unauthenticated `guest` requests; widgets using `GlideRecord` bypass table ACLs. | Audit `sp_widget` for `public=true`, set `public=false` wherever unauthenticated access is unnecessary, and enforce `GlideRecordSecure` instead of `GlideRecord` in custom widget server scripts. |
-| **Background Scripts** (`TRR9001.SNOW.J`, `/sys.scripts.do`) | Bypasses table ACLs and `kb_use` via server-side `GlideRecord`. | Minimize permanent `admin` membership, require break-glass / JIT elevation for script execution, and ship `sys_script_execution_history` and `syslog` (`source=ScriptBackgroundCheck`) to your SIEM. |
+| **Batch REST API** (`TRR013EE1.SNOW.B`, `/api/now/v1/batch`) | Conceals all inner target table names from `syslog_transaction` (even with `glide.rest.debug=true`) and multiplies extraction throughput per HTTP request. | Create a targeted **REST API Access Policy** (`sys_api_access_policy`, `api_path=now/batch`) restricting access strictly to approved integration accounts/profiles—or deny all callers if no integrations rely on Batch API. |
+| **GraphQL API** (`TRR013EE1.SNOW.C`, `/api/now/graphql`) | Hides queried tables and fields inside unlogged POST JSON bodies; `GlideRecord_Query` works out of the box for `itil` users. | Restrict `now/graphql` via `sys_api_access_policy` and tighten GraphQL ACLs (`sys_graphql_schema` / table ACLs) to only the specific schemas and roles required by Next Experience / Workspace. |
+| **Raw `sys_attachment_doc` Table API** (`TRR013EE1.SNOW.A`) | Empirically readable by low-privilege `itil` users on Brazil; reconstructs attachment binaries while bypassing `sysevent` (`attachment.read`) and stripping target `sys_id` from `syslog_transaction.url`. | Add a table-scoped **REST API Access Policy** or Read ACL denying direct `sys_attachment_doc` Table API access for interactive human roles (allowing only `admin` or dedicated archival service accounts), forcing normal file downloads through audited attachment paths. |
+| **Direct SOAP Web Services** (`TRR013EE1.SNOW.H`, `/{table}.do?SOAP`) | Bypasses `/api/now/*` REST API Access Policies and empirically accepts stolen browser session cookies (`JSESSIONID`) without Basic Auth or WS-Security. | Configure **SOAP API Access Policies** (`sys_soap_api_access_policy`), strip `soap_query` from human/interactive user roles, and set `glide.soap.require_ws_security = true` (or disable Direct Web Services on tables where legacy SOAP/ODBC is unused). |
+| **Public Service Portal Widgets** (`TRR013EE1.SNOW.E`, `/api/now/sp/*`) | Widgets with `public=true` (such as `widget-simple-list`) accept unauthenticated `guest` requests; widgets using `GlideRecord` bypass table ACLs. | Audit `sp_widget` for `public=true`, set `public=false` wherever unauthenticated access is unnecessary, and enforce `GlideRecordSecure` instead of `GlideRecord` in custom widget server scripts. |
+| **Background Scripts** (`TRR013EE1.SNOW.J`, `/sys.scripts.do`) | Bypasses table ACLs and `kb_use` via server-side `GlideRecord`. | Minimize permanent `admin` membership, require break-glass / JIT elevation for script execution, and ship `sys_script_execution_history` and `syslog` (`source=ScriptBackgroundCheck`) to your SIEM. |
 
 ---
 
@@ -39,7 +39,7 @@ Making it impossible to pull thousands of records or dozens of attachments in a 
 - Define tight per-user / per-role **Rate Limit Rules (`sys_rate_limit_rules`)** for interactive users on `/api/now/table/*`, `/api/now/attachment/*`, `/api/now/v1/batch`, and `/api/now/graphql` (for example, capping hourly Attachment API and Table API requests to a normal human ceiling while giving higher, IP-pinned limits only to named integration accounts).
 - **Bonus detection signal**: When a script or adversary hits a rate limit (`HTTP 429`), ServiceNow records the event in **`sys_rate_limit_violations`**. Ingesting `sys_rate_limit_violations` into your SIEM turns bulk-scraping attempts into a high-signal alert with far fewer false positives than raw read logs.
 
-### B. Lower Synchronous UI & URL Export Row Caps (`TRR9001.SNOW.D`)
+### B. Lower Synchronous UI & URL Export Row Caps (`TRR013EE1.SNOW.D`)
 - ServiceNow's default list export caps allow up to **10,000 rows per single HTTP request** across CSV, Excel, XML, and JSON exports. Lower these properties in `sys_properties` to the smallest practical ceiling for interactive business use (e.g., `500`–`1,000` rows):
   - `glide.ui.export.limit`
   - `glide.csv.export.limit`

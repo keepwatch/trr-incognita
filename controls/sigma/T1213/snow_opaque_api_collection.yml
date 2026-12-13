@@ -7,7 +7,7 @@ description: |
   and query predicates inside POST JSON bodies that are not recorded in
   syslog_transaction or database logs (even when glide.rest.debug or
   glide.graphql.debug is enabled), allowing collection to conceal which tables
-  are queried (TRR9001.SNOW.B, TRR9001.SNOW.C). Baseline and exclude known
+  are queried (TRR013EE1.SNOW.B, TRR013EE1.SNOW.C). Baseline and exclude known
   Next Experience / Workspace UI users and authorized integration accounts.
 references:
   - https://github.com/tired-labs/techniques

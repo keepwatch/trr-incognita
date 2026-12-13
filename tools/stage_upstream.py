@@ -4,9 +4,9 @@ Upstream Stager — exports clean PR-ready bundles for tired-labs/techniques and
 redcanaryco/atomic-red-team from a local TRR staging folder.
 
 Usage:
-    python3 tools/stage_upstream.py TRR9001
-    python3 tools/stage_upstream.py TRR9001 --art-only
-    python3 tools/stage_upstream.py TRR9001 --keep-guids
+    python3 tools/stage_upstream.py TRR<6HEX>
+    python3 tools/stage_upstream.py TRR<6HEX> --art-only
+    python3 tools/stage_upstream.py TRR<6HEX> --keep-guids
 """
 
 import argparse
@@ -122,9 +122,9 @@ def stage_trr(entry, platforms):
 
 def scrub_art_yaml(text, trr_id, keep_guids=False):
     out_lines = []
-    # Matches local prefixes like "P1 — ", "P7a — ", "TRR9001.SNOW.A — ", "P1 - "
+    # Matches local prefixes like "P1 — ", "P7a — ", "TRR4F8A2C.SNOW.A — ", "TRR9001.SNOW.A — "
     prefix_re = re.compile(
-        r'^(\s*-\s*name:\s*["\']?)(?:TRR\d{4}\.[A-Z0-9]{2,6}\.[A-Z]|P\d+[a-z]?)\s*[—-]\s*'
+        r'^(\s*-\s*name:\s*["\']?)(?:TRR(?:\d{4}|[0-9A-F]{6})\.[A-Z0-9]{2,6}\.[A-Z]|P\d+[a-z]?)\s*[—-]\s*'
     )
     guid_re = re.compile(r"^\s*auto_generated_guid:\s*.*$")
     staging_comment_re = re.compile(r"^\s*#\s*Staging reference:.*$", re.IGNORECASE)
@@ -135,7 +135,7 @@ def scrub_art_yaml(text, trr_id, keep_guids=False):
         if not keep_guids and guid_re.match(line):
             continue
         line = prefix_re.sub(r"\1", line)
-        line = line.replace(trr_id.upper(), "").replace(trr_id.lower(), "")
+        line = line.replace(trr_id.upper(), "TRR0000").replace(trr_id.lower(), "trr0000")
         out_lines.append(line)
 
     return "\n".join(out_lines) + "\n"
@@ -186,7 +186,7 @@ def stage_atomics(entry, keep_guids=False):
 
 def main():
     ap = argparse.ArgumentParser(description="Stage upstream PR bundles for a TRR.")
-    ap.add_argument("trr_id", help="Local TRR ID (e.g., TRR9001)")
+    ap.add_argument("trr_id", help="Local TRR short-GUID ID (e.g., TRR4F8A2C)")
     ap.add_argument("--art-only", action="store_true", help="Stage only Atomic Red Team tests")
     ap.add_argument(
         "--keep-guids",

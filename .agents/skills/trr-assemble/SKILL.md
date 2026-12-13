@@ -14,36 +14,36 @@ Convert empirical telemetry from executed candidate tests into canonical procedu
 
 ## Prerequisites
 
-- Stage 1 artifacts exist under `research/trr9NNN/<platform>/worklog/` and `atomics/<ATT&CK-ID>/`.
-- Raw telemetry exports or structured test run observations have been placed in `research/trr9NNN/<platform>/telemetry/` (local, gitignored).
+- Stage 1 artifacts exist under `research/trr<6hex>/<platform>/worklog/` and `atomics/<ATT&CK-ID>/`.
+- Raw telemetry exports or structured test run observations have been placed in `research/trr<6hex>/<platform>/telemetry/` (local, gitignored).
 
 ## Process
 
 ### 1. Analyze Resulting Telemetry
-Inspect the captured telemetry for every executed candidate (`P1..Pn`) and record sanitized findings in `research/trr9NNN/<platform>/worklog/telemetry-analysis.md` (starting from `research/templates/TELEMETRY-ANALYSIS-TEMPLATE.md`):
+Inspect the captured telemetry for every executed candidate (`P1..Pn`) and record sanitized findings in `research/trr<6hex>/<platform>/worklog/telemetry-analysis.md` (starting from `research/templates/TELEMETRY-ANALYSIS-TEMPLATE.md`):
 - Reconcile every `[?]` item from `worklog/hypotheses.md` against observed logs.
 - Record exact observed table/log names, event types, URL patterns, key fields, and confirmed blind spots (using sanitized values only—never paste real tenant URLs, cookies, or tokens).
 - Note any candidate that failed to execute or required unexpected roles/config, and whether the ART test needs adjustment.
 
 ### 2. Consolidate Overlapping Procedures
-Decide the canonical procedure set (`TRR9NNN.<PLAT>.A`, `B`, `C`, ...):
+Decide the canonical procedure set (`TRR<6HEX>.<PLAT>.A`, `B`, `C`, ...):
 - **Merge** candidates that traverse the same essential-operation chain and emit equivalent underlying telemetry (even if invoked via different clients, URL formats, or UI wrappers). Document the merged aliases in the procedure narrative and record the exact rationale in the merge table of `worklog/telemetry-analysis.md`.
 - **Keep separate** procedures that diverge at an **essential, immutable** operation (different backend handler, different privilege/control boundary, or genuinely distinct telemetry surface).
 - Update `atomics/<ATT&CK-ID>/<ATT&CK-ID>.yaml` if telemetry analysis revealed test defects, redundant tests to consolidate, or clearer descriptions.
 
 ### 3. Build & Render Detection Data Models (DDMs)
-Author one Arrows.app JSON file per canonical procedure under `research/trr9NNN/<platform>/ddms/trr9nnn_<plat>_<letter>.json` (starting from `research/templates/ddm-template.json`):
+Author one Arrows.app JSON file per canonical procedure under `research/trr<6hex>/<platform>/ddms/trr<6hex>_<plat>_<letter>.json` (starting from `research/templates/ddm-template.json`):
 - Apply the **Inclusion Test** to every node: **Essential** + **Immutable** + **Observable**. Drop optional prep steps and attacker-controlled tangential details.
 - Name nodes as generic **Action Object** verbs (e.g., `Authenticate Session`, `Query Table Records`, `Stream Attachment Chunks`).
 - Attach observed telemetry sources as node pill `labels` and exact observable properties as short `key: value` `properties`. Note unlogged operations explicitly.
 - Choose **Master DDM** (shared graph with `#f44e3b` red arrows highlighting the active procedure) when procedures share most operations, or **Separate DDMs** when execution paths are largely independent.
 - Render PNGs beside each JSON:
   ```bash
-  python3 tools/render_ddm.py research/trr9NNN/<platform>/ddms/*.json
+  python3 tools/render_ddm.py research/trr<6hex>/<platform>/ddms/*.json
   ```
 
 ### 4. Assemble the TRR
-Write `research/trr9NNN/<platform>/README.md` from `research/templates/TRR-TEMPLATE.md`:
+Write `research/trr<6hex>/<platform>/README.md` from `research/templates/TRR-TEMPLATE.md`:
 - Keep prose concise, technical, and **discipline-neutral** (facts and mechanics only—no SIEM queries, thresholds, or playbooks).
 - Follow TIRED Labs structure (`Metadata`, optional `Scope Statement`, `Technique Overview`, `Technical Background`, `Procedures`, `Available Emulation Tests`, `References`).
 - Follow `TRR-STYLE-GUIDE.md` conventions: 80-character wrapped prose, reference-style links (`[text][ref]`), `-` bullets, sequential `1. 2. 3.` lists, lowercase underscore asset filenames.
@@ -58,6 +58,6 @@ Write `research/trr9NNN/<platform>/README.md` from `research/templates/TRR-TEMPL
    ```
 3. When ready to prepare upstream pull requests, run:
    ```bash
-   python3 tools/stage_upstream.py TRR9NNN
+   python3 tools/stage_upstream.py TRR<6HEX>
    ```
    Review the staged output under `upstream/` and hand off to the human operator per `UPSTREAM.md`.

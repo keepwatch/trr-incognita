@@ -9,9 +9,9 @@ with TRR-STYLE-GUIDE.md formatting rules (from vanvleeta/ai-assist):
      Metadata, Technique Overview, Technical Background, Procedures,
      Available Emulation Tests, References.
   2. Metadata table carries ID, External IDs, Tactics, Platforms, Contributors,
-     and ID matches the folder (trr9001 -> TRR9001, trr0000 -> TRR0000).
+     and ID matches the folder (trr<6hex> -> TRR<6HEX>, trr0000 -> TRR0000).
   3. Platform folder is registered in platforms.json.
-  4. Procedure IDs use TRR####.<PLATFORM>.<LETTER> matching folder ID/platform;
+  4. Procedure IDs use TRR(<6HEX>|####).<PLATFORM>.<LETTER> matching folder ID/platform;
      each procedure has a '### ' subsection carrying its ID and a
      'Detection Data Model' subsection embedding ddms/*.png.
   5. Arrows.app DDM JSONs parse (with nodes & relationships), embedded PNGs
@@ -36,6 +36,7 @@ import glob
 import json
 import os
 import re
+import secrets
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -56,7 +57,8 @@ META_ROWS = ["ID", "External IDs", "Tactics", "Platforms", "Contributors"]
 VALID_STATUSES = {"hypothesized", "tested", "assembled", "staged"}
 
 DDM_PNG_RE = re.compile(r"!\[[^\]]*\]\(\s*(ddms/[^)\s]+\.png)\s*\)")
-PROC_ID_RE = re.compile(r"\bTRR\d{4}\.[A-Z0-9]{2,6}\.[A-Z]\b")
+TRR_ID_RE = re.compile(r"^TRR(?:\d{4}|[0-9A-F]{6})$")
+PROC_ID_RE = re.compile(r"\bTRR(?:\d{4}|[0-9A-F]{6})\.[A-Z0-9]{2,6}\.[A-Z]\b")
 FENCE_RE = re.compile(r"^\s*```")
 REF_DEF_RE = re.compile(r"^\s*\[[^\]]+\]:\s*\S+")
 INLINE_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(\s*(?:https?://|mailto:)[^)]+\)")
@@ -308,8 +310,8 @@ def lint_index(platforms):
         tid = entry.get("id", "")
         plat = entry.get("platform", "")
         status = entry.get("status", "")
-        if not re.match(r"^TRR\d{4}$", tid):
-            errs.append(f"index.json[{i}]: invalid TRR id '{tid}'")
+        if not TRR_ID_RE.match(tid):
+            errs.append(f"index.json[{i}]: invalid TRR id '{tid}' (expected TRR<6-hex> or TRR####)")
         if platforms and plat not in platforms:
             errs.append(f"index.json[{i}]: platform '{plat}' not in platforms.json")
         if status not in VALID_STATUSES:
@@ -353,7 +355,19 @@ def main():
         action="store_true",
         help="Do not require PNG tEXt hash matching JSON",
     )
+    ap.add_argument(
+        "--new-id",
+        action="store_true",
+        help="Generate a fresh 6-hex short-GUID local TRR ID (e.g., TRR4F8A2C) and exit",
+    )
     args = ap.parse_args()
+
+    if args.new_id:
+        while True:
+            token = secrets.token_hex(3).upper()
+            if any(c in "ABCDEF" for c in token):
+                print(f"TRR{token}")
+                return 0
 
     platforms = load_platforms()
     total_errs = 0

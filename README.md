@@ -32,7 +32,7 @@ flowchart LR
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Tool-agnostic agent guide, analytical invariants, and commands |
 | [`.agents/skills/`](.agents/skills/) | Portable Stage 1 (`trr-hypothesize`) and Stage 2 (`trr-assemble`) skills |
-| [`research/`](research/README.md) | TRR staging folders (`trr9NNN/<platform>/`), worklogs, templates, and `index.json` |
+| [`research/`](research/README.md) | TRR staging folders (`trr<6hex>/<platform>/`), worklogs, templates, and `index.json` |
 | [`atomics/`](atomics/) | Atomic Red Team-formatted validation tests by ATT&CK technique ID |
 | [`controls/`](controls/README.md) | Preventive hardening guides, telemetry ingestion docs, Sigma field mappings, and experimental Sigma rules |
 | [`docs/platforms/`](docs/platforms/) | Product-specific architecture and telemetry references (starting with ServiceNow) |
@@ -44,6 +44,9 @@ flowchart LR
 ```bash
 pip install -r requirements.txt
 
+# Generate a fresh collision-free 6-hex local TRR ID
+python3 tools/trr_lint.py --new-id
+
 # Lint assembled TRRs (structure, TIRED Labs style guide, DDM hash freshness, index.json)
 python3 tools/trr_lint.py
 
@@ -51,12 +54,12 @@ python3 tools/trr_lint.py
 python3 tools/art_lint.py
 
 # Render Arrows.app JSON DDMs to PNG (stamps sha256 into PNG metadata)
-python3 tools/render_ddm.py research/trr9001/snow/ddms/*.json
+python3 tools/render_ddm.py research/trr013ee1/snow/ddms/*.json
 
-# Stage clean upstream bundles in upstream/ for PR filing
-python3 tools/stage_upstream.py TRR9001
+# Stage clean upstream bundles in upstream/ for PR filing (remaps TRR<6HEX> -> TRR0000)
+python3 tools/stage_upstream.py TRR013EE1
 ```
 
 ## Security & Telemetry Hygiene
 
-Raw telemetry dumps captured from lab or Personal Developer Instances (PDIs) belong under `research/trr9NNN/<platform>/telemetry/`, which is gitignored by default. Never commit real tenant URLs, credentials, session cookies, or unredacted customer data; commit only sanitized observations and field excerpts in `worklog/telemetry-analysis.md`.
+Raw telemetry dumps captured from lab or Personal Developer Instances (PDIs) belong under `research/trr<6hex>/<platform>/telemetry/`, which is gitignored by default. Never commit real tenant URLs, credentials, session cookies, or unredacted customer data; commit only sanitized observations and field excerpts in `worklog/telemetry-analysis.md`.

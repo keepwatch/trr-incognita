@@ -4,7 +4,7 @@
 
 | Key | Value |
 | --- | --- |
-| ID | TRR9001 |
+| ID | TRR013EE1 |
 | External IDs | [T1213] |
 | Tactics | Collection |
 | Platforms | ServiceNow |
@@ -175,18 +175,18 @@ All Detection Data Models in this report follow a consistent color convention:
 
 | ID | Title | Tactic |
 | --- | --- | --- |
-| TRR9001.SNOW.A | REST Table API Collection | Collection |
-| TRR9001.SNOW.B | REST Batch API Encapsulated Collection | Collection |
-| TRR9001.SNOW.C | GraphQL API Query Collection | Collection |
-| TRR9001.SNOW.D | Direct URL Export Processor Collection | Collection |
-| TRR9001.SNOW.E | Service Portal Page and Widget Collection | Collection |
-| TRR9001.SNOW.F | Attachment REST API Download | Collection |
-| TRR9001.SNOW.G | Legacy UI Attachment Processor Download | Collection |
-| TRR9001.SNOW.H | Direct SOAP Web Service Collection | Collection |
-| TRR9001.SNOW.I | Report Definition Staging and Extraction | Collection |
-| TRR9001.SNOW.J | Server-Side Scripted Table Extraction | Collection |
+| TRR013EE1.SNOW.A | REST Table API Collection | Collection |
+| TRR013EE1.SNOW.B | REST Batch API Encapsulated Collection | Collection |
+| TRR013EE1.SNOW.C | GraphQL API Query Collection | Collection |
+| TRR013EE1.SNOW.D | Direct URL Export Processor Collection | Collection |
+| TRR013EE1.SNOW.E | Service Portal Page and Widget Collection | Collection |
+| TRR013EE1.SNOW.F | Attachment REST API Download | Collection |
+| TRR013EE1.SNOW.G | Legacy UI Attachment Processor Download | Collection |
+| TRR013EE1.SNOW.H | Direct SOAP Web Service Collection | Collection |
+| TRR013EE1.SNOW.I | Report Definition Staging and Extraction | Collection |
+| TRR013EE1.SNOW.J | Server-Side Scripted Table Extraction | Collection |
 
-### Procedure A: REST Table API Collection (`TRR9001.SNOW.A`)
+### Procedure A: REST Table API Collection (`TRR013EE1.SNOW.A`)
 
 An adversary with valid REST credentials (`x-sn-apikey`, OAuth token, Basic
 Authentication, or session cookie) queries structured repository tables via
@@ -217,15 +217,15 @@ neither `kb_use`, `sysevent`, nor `sys_audit` records entries for these reads.
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.A](ddms/trr9001_snow_a.png)
+![DDM for TRR013EE1.SNOW.A](ddms/trr013ee1_snow_a.png)
 
 The DDM highlights `syslog_transaction` (`type=rest`,
 `url=/api/now/table/{table}`) as the sole native observable chokepoint, while
 marking ACL evaluation, stripped query parameters, and response payload
 delivery as native observability gaps. Source JSON:
-[`trr9001_snow_a.json`][ddm-a].
+[`trr013ee1_snow_a.json`][ddm-a].
 
-### Procedure B: REST Batch API Encapsulated Collection (`TRR9001.SNOW.B`)
+### Procedure B: REST Batch API Encapsulated Collection (`TRR013EE1.SNOW.B`)
 
 An adversary submits a `POST /api/now/v1/batch` request containing a JSON
 `rest_requests` array that wraps one or more `GET /api/now/table/{table}` (or
@@ -247,13 +247,14 @@ remain invisible in database tables and require application node-log streaming
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.B](ddms/trr9001_snow_b.png)
+![DDM for TRR013EE1.SNOW.B](ddms/trr013ee1_snow_b.png)
 
 The DDM shows `syslog_transaction` capturing only the outer `batch_rest`
 dispatch envelope (`/api/now/v1/batch?`), with the inner table sub-requests
-forming an unlogged execution gap. Source JSON: [`trr9001_snow_b.json`][ddm-b].
+forming an unlogged execution gap. Source JSON:
+[`trr013ee1_snow_b.json`][ddm-b].
 
-### Procedure C: GraphQL API Query Collection (`TRR9001.SNOW.C`)
+### Procedure C: GraphQL API Query Collection (`TRR013EE1.SNOW.C`)
 
 An adversary with access to ServiceNow's GraphQL endpoint submits a
 `POST /api/now/graphql` request carrying a GraphQL query (such as a
@@ -272,13 +273,13 @@ per-node JVM logs (`localhost_log`).
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.C](ddms/trr9001_snow_c.png)
+![DDM for TRR013EE1.SNOW.C](ddms/trr013ee1_snow_c.png)
 
 The DDM captures the `/api/now/graphql?` transaction node as the only native
 observable operation, while GraphQL query resolution and target table identity
-remain unlogged. Source JSON: [`trr9001_snow_c.json`][ddm-c].
+remain unlogged. Source JSON: [`trr013ee1_snow_c.json`][ddm-c].
 
-### Procedure D: Direct URL Export Processor Collection (`TRR9001.SNOW.D`)
+### Procedure D: Direct URL Export Processor Collection (`TRR013EE1.SNOW.D`)
 
 An adversary holding an authenticated UI session cookie (or Basic
 Authentication where permitted) invokes ServiceNow's legacy list export URL
@@ -296,14 +297,14 @@ whereas `?CSV` and `?XML` emit `type=export`.
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.D](ddms/trr9001_snow_d.png)
+![DDM for TRR013EE1.SNOW.D](ddms/trr013ee1_snow_d.png)
 
 The DDM illustrates the legacy URL processor chokepoint in `syslog_transaction`
 (`type=json` or `type=export`, `url=/{table}_list.do`) and notes the absence of
 `sys_export_set_log` and query-parameter telemetry. Source JSON:
-[`trr9001_snow_d.json`][ddm-d].
+[`trr013ee1_snow_d.json`][ddm-d].
 
-### Procedure E: Service Portal Page and Widget Collection (`TRR9001.SNOW.E`)
+### Procedure E: Service Portal Page and Widget Collection (`TRR013EE1.SNOW.E`)
 
 An adversary leverages ServiceNow's Service Portal REST endpoints
 (`GET /api/now/sp/page?id=list&table={table}` or
@@ -323,14 +324,14 @@ endpoints without a `portalId` generates `syslog` entries from
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.E](ddms/trr9001_snow_e.png)
+![DDM for TRR013EE1.SNOW.E](ddms/trr013ee1_snow_e.png)
 
 The DDM shows `syslog_transaction` (with preserved query parameters) and
 auxiliary `syslog` (`ServletErrorListener`) telemetry on the Service Portal
 execution node, with internal widget script logic remaining opaque. Source
-JSON: [`trr9001_snow_e.json`][ddm-e].
+JSON: [`trr013ee1_snow_e.json`][ddm-e].
 
-### Procedure F: Attachment REST API Download (`TRR9001.SNOW.F`)
+### Procedure F: Attachment REST API Download (`TRR013EE1.SNOW.F`)
 
 An adversary enumerates attachment metadata in `sys_attachment` (or obtains an
 attachment `sys_id`) and downloads the binary file via
@@ -347,13 +348,13 @@ and **zero** `sysevent` (`attachment.read`) or `sys_audit` records.
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.F](ddms/trr9001_snow_f.png)
+![DDM for TRR013EE1.SNOW.F](ddms/trr013ee1_snow_f.png)
 
 The DDM highlights `syslog_transaction` as the sole observable surface for REST
 Attachment API downloads and explicitly documents the default absence of
-`sysevent` (`attachment.read`). Source JSON: [`trr9001_snow_f.json`][ddm-f].
+`sysevent` (`attachment.read`). Source JSON: [`trr013ee1_snow_f.json`][ddm-f].
 
-### Procedure G: Legacy UI Attachment Processor Download (`TRR9001.SNOW.G`)
+### Procedure G: Legacy UI Attachment Processor Download (`TRR013EE1.SNOW.G`)
 
 An adversary holding an authenticated browser session cookie (or Basic
 Authentication) downloads an attachment binary directly through the legacy UI
@@ -370,13 +371,13 @@ Attachment API: ServiceNow emits a rich `sysevent` record
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.G](ddms/trr9001_snow_g.png)
+![DDM for TRR013EE1.SNOW.G](ddms/trr013ee1_snow_g.png)
 
 The DDM marks the `/sys_attachment.do` HTTP request itself as unlogged in
 `syslog_transaction` and identifies `sysevent` (`name=attachment.read`) as the
-primary observable operation. Source JSON: [`trr9001_snow_g.json`][ddm-g].
+primary observable operation. Source JSON: [`trr013ee1_snow_g.json`][ddm-g].
 
-### Procedure H: Direct SOAP Web Service Collection (`TRR9001.SNOW.H`)
+### Procedure H: Direct SOAP Web Service Collection (`TRR013EE1.SNOW.H`)
 
 An adversary queries repository tables through ServiceNow's legacy Direct SOAP
 Web Service servlet (`POST /{table}.do?SOAP`) using a `<getRecords>` XML
@@ -396,13 +397,13 @@ writes the complete incoming SOAP XML envelope directly to `syslog`
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.H](ddms/trr9001_snow_h.png)
+![DDM for TRR013EE1.SNOW.H](ddms/trr013ee1_snow_h.png)
 
 The DDM captures the SOAP servlet dispatch in `syslog_transaction`
 (`type=soap`, `url=/{table}.do`) and identifies the unlogged SOAP XML request
-body as an observability gap. Source JSON: [`trr9001_snow_h.json`][ddm-h].
+body as an observability gap. Source JSON: [`trr013ee1_snow_h.json`][ddm-h].
 
-### Procedure I: Report Definition Staging and Extraction (`TRR9001.SNOW.I`)
+### Procedure I: Report Definition Staging and Extraction (`TRR013EE1.SNOW.I`)
 
 An adversary with reporting or administrative privileges (`report_admin` or
 `admin`) creates or modifies a persistent report definition in `sys_report`
@@ -421,14 +422,14 @@ and export execution tables are named `report_stats`,
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.I](ddms/trr9001_snow_i.png)
+![DDM for TRR013EE1.SNOW.I](ddms/trr013ee1_snow_i.png)
 
 The DDM highlights the write-backed `Create Report Definition` node emitting
 both `syslog_transaction` and `sys_audit` (`tablename=sys_report`),
 distinguishing this staged collection path from stateless reads. Source JSON:
-[`trr9001_snow_i.json`][ddm-i].
+[`trr013ee1_snow_i.json`][ddm-i].
 
-### Procedure J: Server-Side Scripted Table Extraction (`TRR9001.SNOW.J`)
+### Procedure J: Server-Side Scripted Table Extraction (`TRR013EE1.SNOW.J`)
 
 A privileged adversary (`admin` or delegated script-execution role) executes
 server-side JavaScript using `GlideRecord` (or `GlideSysAttachment`) via
@@ -454,27 +455,27 @@ telemetry records containing the **verbatim script body**:
 
 #### Detection Data Model
 
-![DDM for TRR9001.SNOW.J](ddms/trr9001_snow_j.png)
+![DDM for TRR013EE1.SNOW.J](ddms/trr013ee1_snow_j.png)
 
 The DDM depicts both the `syslog_transaction` submission node (`type=other`)
 and the server-side execution node emitting verbatim script telemetry to
 `syslog` (`ScriptBackgroundCheck`) and `sys_script_execution_history`. Source
-JSON: [`trr9001_snow_j.json`][ddm-j].
+JSON: [`trr013ee1_snow_j.json`][ddm-j].
 
 ## Available Emulation Tests
 
 | ID | Link |
 | --- | --- |
-| TRR9001.SNOW.A | [ART T1213][art-t1213] |
-| TRR9001.SNOW.B | [ART T1213][art-t1213] |
-| TRR9001.SNOW.C | [ART T1213][art-t1213] |
-| TRR9001.SNOW.D | [ART T1213][art-t1213] |
-| TRR9001.SNOW.E | [ART T1213][art-t1213] |
-| TRR9001.SNOW.F | [ART T1213][art-t1213] |
-| TRR9001.SNOW.G | [ART T1213][art-t1213] |
-| TRR9001.SNOW.H | [ART T1213][art-t1213] |
-| TRR9001.SNOW.I | [ART T1213][art-t1213] |
-| TRR9001.SNOW.J | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.A | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.B | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.C | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.D | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.E | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.F | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.G | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.H | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.I | [ART T1213][art-t1213] |
+| TRR013EE1.SNOW.J | [ART T1213][art-t1213] |
 
 ## References
 
@@ -504,13 +505,13 @@ JSON: [`trr9001_snow_j.json`][ddm-j].
 [snow-export]: https://docs.servicenow.com/bundle/xanadu-platform-administration/page/administer/exporting-data/concept/c_ExportingData.html
 [snow-api-policy]: https://docs.servicenow.com/bundle/xanadu-platform-security/page/integrate/inbound-rest/concept/rest-api-access-policies.html
 [art-t1213]: ../../../atomics/T1213/T1213.yaml
-[ddm-a]: ddms/trr9001_snow_a.json
-[ddm-b]: ddms/trr9001_snow_b.json
-[ddm-c]: ddms/trr9001_snow_c.json
-[ddm-d]: ddms/trr9001_snow_d.json
-[ddm-e]: ddms/trr9001_snow_e.json
-[ddm-f]: ddms/trr9001_snow_f.json
-[ddm-g]: ddms/trr9001_snow_g.json
-[ddm-h]: ddms/trr9001_snow_h.json
-[ddm-i]: ddms/trr9001_snow_i.json
-[ddm-j]: ddms/trr9001_snow_j.json
+[ddm-a]: ddms/trr013ee1_snow_a.json
+[ddm-b]: ddms/trr013ee1_snow_b.json
+[ddm-c]: ddms/trr013ee1_snow_c.json
+[ddm-d]: ddms/trr013ee1_snow_d.json
+[ddm-e]: ddms/trr013ee1_snow_e.json
+[ddm-f]: ddms/trr013ee1_snow_f.json
+[ddm-g]: ddms/trr013ee1_snow_g.json
+[ddm-h]: ddms/trr013ee1_snow_h.json
+[ddm-i]: ddms/trr013ee1_snow_i.json
+[ddm-j]: ddms/trr013ee1_snow_j.json

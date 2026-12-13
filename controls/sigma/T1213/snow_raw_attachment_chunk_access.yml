@@ -7,7 +7,7 @@ description: |
   via /sys_attachment.do or the Attachment REST API (/api/now/attachment);
   reading sys_attachment_doc directly reconstructs file contents while
   bypassing sysevent (attachment.read) telemetry and stripping the target
-  attachment sys_id from syslog_transaction.url (TRR9001.SNOW.A).
+  attachment sys_id from syslog_transaction.url (TRR013EE1.SNOW.A).
 references:
   - https://github.com/tired-labs/techniques
 author: Research Contributor

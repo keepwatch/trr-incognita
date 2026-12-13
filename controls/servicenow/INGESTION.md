@@ -4,7 +4,7 @@ Because ServiceNow splits inbound HTTP access logging, application events, field
 
 ## 1. Required Telemetry Tables
 
-| ServiceNow Table | Primary Role | Collection Coverage (`TRR9001`) | Critical Gaps / Notes |
+| ServiceNow Table | Primary Role | Collection Coverage (`TRR013EE1`) | Critical Gaps / Notes |
 | --- | --- | --- | --- |
 | **`syslog_transaction`** | Inbound HTTP servlet access log | REST Table API (`A`), Batch (`B`), GraphQL (`C`), URL Export (`D`), Service Portal (`E`), Attachment REST API (`F`), Direct SOAP (`H`), Report Staging (`I`), Background Scripts (`J`) | Short table rotation; strips query params on `glide.parameter.dump.table_denylist` tables; **omits `/sys_attachment.do` downloads (`G`)**; omits JSON/XML POST bodies |
 | **`sysevent`** | Platform event queue | Legacy UI attachment downloads (`G`: `name=attachment.read` with filename & parent table) | Short table rotation; **does not fire** for `/api/now/attachment/{id}/file` (`F`) or `sys_attachment_doc` (`A`) |
