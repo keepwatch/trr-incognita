@@ -1,0 +1,34 @@
+title: ServiceNow Unauthenticated Service Portal Widget or Page Table Collection
+id: 9d4e7b28-6f12-4a35-b261-43e8a1d75f04
+status: experimental
+description: |
+  Identifies unauthenticated (guest) calls to ServiceNow Service Portal widget
+  or list-page REST endpoints (/api/now/sp/widget/, /api/now/sp/page) passing
+  explicit table parameters. Public widgets such as widget-simple-list
+  (public=true) have been abused as unauthenticated table read oracles
+  (TRR9001.SNOW.E).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-13
+tags:
+  - attack.collection
+  - attack.t1213
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_endpoint:
+    type: 'rest'
+    sys_created_by: 'guest'
+    url|startswith:
+      - '/api/now/sp/widget/'
+      - '/api/now/sp/page'
+  selection_table_param:
+    url|contains:
+      - 't='
+      - 'table='
+  condition: selection_endpoint and selection_table_param
+falsepositives:
+  - Publicly accessible Service Portal pages intentionally exposing non-sensitive catalog or KB lists to unauthenticated visitors
+level: high

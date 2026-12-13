@@ -21,25 +21,35 @@ extracting data from a MID Server host operating system, and transferring
 collected data to external infrastructure outside ServiceNow are out of scope.
 
 Empirical telemetry observations in this report were validated against a
-ServiceNow Brazil release instance
-(`glide-brazil-08-25-2026__patch2m-11-05-2026`) under default instance logging
-settings.
+ServiceNow Brazil release instance under default instance logging settings.
 
 ## Technique Overview
 
-Enterprise organizations use ServiceNow as a central Trusted Service
-Infrastructure (TSI) platform for IT service management, knowledge bases,
-human-resources case management, configuration management databases (CMDB),
-and security incident tracking. As a result, a ServiceNow instance often holds
-high-value internal documentation, network diagrams, credentials embedded in
-tickets, employee records, and sensitive file attachments.
+ServiceNow is a sprawling, deeply integrated [Trusted Service Infrastructure
+(TSI)][tsi-ref] platform used by [approximately 85% of Fortune 500
+companies][snow-about] to run core workflows across IT service management,
+knowledge bases, human-resources case management, configuration management
+databases (CMDB), security incident response, and custom enterprise apps. Its
+breadth and administrative complexity concentrate vast institutional knowledge
+inside a single SaaS control plane.
 
-Adversaries with valid credentials, API keys, hijacked browser session cookies,
-or access to misconfigured public Service Portal widgets can collect records
-and attachments from ServiceNow through multiple distinct interfaces. These
-interfaces traverse different authentication gates, access-control layers, and
-logging pipelines, producing materially different telemetry footprints across
-ServiceNow's native log tables.
+Adversaries target ServiceNow instances to steal and exfiltrate sensitive
+enterprise data, often as a high-value objective that requires no endpoint or
+workstation compromise—only a stolen browser session cookie, compromised
+credentials, an API key, or a misconfigured public Service Portal widget. As
+documented in ServiceNow architecture guides and red team research such as
+[MDSec's ServiceNow study][mdsec-snow], adversaries querying ServiceNow tables
+and attachments can harvest internal runbooks, network and architecture
+diagrams, troubleshooting credentials pasted into tickets and work notes,
+incident post-mortems, CMDB infrastructure inventories, employee PII and HR
+case files, and uploaded policy or onboarding documents.
+
+Because ServiceNow exposes these repositories through multiple distinct
+interfaces—REST APIs, GraphQL, legacy URL export processors, Service Portal
+widgets, Direct SOAP web services, reporting tables, and server-side
+scripts—adversaries can traverse different authentication gates,
+access-control layers, and logging pipelines, producing materially different
+telemetry footprints across ServiceNow's native log tables.
 
 ## Technical Background
 
@@ -466,7 +476,9 @@ JSON: [`trr9001_snow_j.json`][ddm-j].
 ## References
 
 - [MITRE ATT&CK T1213: Data from Information Repositories][T1213]
+- [Thriving Defense: Trusted Service Infrastructure (TSI)][tsi-ref]
 - [Thriving Defense: Writing TRRs for TSI][tsi-trrs]
+- [ServiceNow: About ServiceNow (Fortune 500 adoption)][snow-about]
 - [MDSec: When it Snows it Pours - Anatomy of a ServiceNow Red Team][mdsec-snow]
 - [ServiceNow Documentation: Table API][snow-table-api]
 - [ServiceNow Documentation: Batch API][snow-batch-api]
@@ -477,7 +489,9 @@ JSON: [`trr9001_snow_j.json`][ddm-j].
 - [ServiceNow Documentation: REST API Access Policies][snow-api-policy]
 
 [T1213]: https://attack.mitre.org/techniques/T1213/
+[tsi-ref]: https://thrivingdefense.com/reference/Trusted-Service-Infrastructure-(TSI)
 [tsi-trrs]: https://thrivingdefense.com/methodology/Writing-TRRs-for-TSI
+[snow-about]: https://www.servicenow.com/company.html
 [mdsec-snow]: https://www.mdsec.co.uk/2023/12/when-it-snows-it-pours-anatomy-of-a-servicenow-red-team/
 [snow-table-api]: https://docs.servicenow.com/bundle/xanadu-api-reference/page/integrate/inbound-rest/concept/c_TableAPI.html
 [snow-batch-api]: https://docs.servicenow.com/bundle/xanadu-api-reference/page/integrate/inbound-rest/concept/batch-api.html

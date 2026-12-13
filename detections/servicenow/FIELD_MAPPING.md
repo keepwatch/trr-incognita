@@ -1,0 +1,78 @@
+# ServiceNow Sigma Field Mapping
+
+SigmaHQ does not yet maintain an official ServiceNow logsource taxonomy or processing pipeline. The rules under [`detections/sigma/T1213/`](../sigma/T1213/) therefore use ServiceNow's **native table and column names** (empirically verified on ServiceNow Brazil) so they remain directly readable and straightforward to map to any SIEM via a small pySigma processing pipeline.
+
+## Logsource Convention
+
+Every rule uses `product: servicenow` with `service` set to the exact ServiceNow source table:
+
+| Sigma `logsource` | ServiceNow Source Table |
+| --- | --- |
+| `product: servicenow`, `service: syslog_transaction` | `syslog_transaction` |
+| `product: servicenow`, `service: sysevent` | `sysevent` |
+| `product: servicenow`, `service: syslog` | `syslog` |
+| `product: servicenow`, `service: sys_audit` | `sys_audit` |
+| `product: servicenow`, `service: sys_script_execution_history` | `sys_script_execution_history` |
+
+## Native Field Schema & SIEM Crosswalk
+
+### `syslog_transaction`
+
+| Sigma Field (Native) | Example Observed Value | Meaning | Typical SIEM Mapping (Splunk / Sentinel / ECS) |
+| --- | --- | --- | --- |
+| `type` | `rest`, `batch_rest`, `json`, `export`, `soap`, `form`, `other` | ServiceNow transaction processor type | `type` / `TransactionType_s` / `event.action` |
+| `url` | `/api/now/table/sys_attachment_doc` | Relative request URI (params stripped on denylisted tables) | `url` / `Url_s` / `url.original` |
+| `sys_created_by` | `t1213_user`, `guest` | Authenticated username (or `guest` if unauthenticated) | `sys_created_by` / `CreatedBy_s` / `user.name` |
+| `remote_ip` | `203.0.113.10` | Client source IP address | `remote_ip` / `RemoteIp_s` / `source.ip` |
+| `output_length` | `106879` | Response size in bytes *(string in JSON API)* | `output_length` / `OutputLength_d` / `http.response.bytes` |
+| `session` | `65FF984B...` | ServiceNow session identifier | `session` / `Session_s` / `event.id` |
+| `response_time` | `564` | Total transaction latency (ms) | `response_time` / `ResponseTime_d` / `event.duration` |
+
+### `sysevent`
+
+| Sigma Field (Native) | Example Observed Value | Meaning | Typical SIEM Mapping |
+| --- | --- | --- | --- |
+| `name` | `attachment.read` | Platform event name | `name` / `EventName_s` / `event.action` |
+| `table` | `sys_attachment` | Source table associated with the event | `table` / `Table_s` / `service.type` |
+| `instance` | `003a3ef24ff1120031577d2ca310c74b` | Target record `sys_id` | `instance` / `Instance_s` / `file.inode` |
+| `parm1` | `sample_attachment.png` | Attachment filename (for `attachment.read`) | `parm1` / `Parm1_s` / `file.name` |
+| `parm2` | `sys_product_help` | Parent table name (for `attachment.read`) | `parm2` / `Parm2_s` / `labels.parent_table` |
+| `user_name` | `t1213_user` | Acting username | `user_name` / `UserName_s` / `user.name` |
+
+### `syslog` & `sys_script_execution_history`
+
+| Sigma Field (Native) | Table | Example Observed Value | Meaning |
+| --- | --- | --- | --- |
+| `source` | `syslog` | `ScriptBackgroundCheck`, `SOAPProcessor` | Subsystem emitting the log entry |
+| `message` | `syslog` | `Background Script run by: ... var gr = new GlideRecord(...)` | Full log text (contains verbatim script or opt-in SOAP XML) |
+| `sys_created_by` | `syslog` | `t1213_admin` | Acting username |
+| `script` | `sys_script_execution_history` | `var gr = new GlideRecord('kb_knowledge');...` | Verbatim executed background script |
+| `result` | `sys_script_execution_history` | `*** Script: ...` | Script execution output |
+| `executed_by` | `sys_script_execution_history` | `95114126...` | Executing user `sys_id` |
+
+### `sys_audit`
+
+| Sigma Field (Native) | Example Observed Value | Meaning |
+| --- | --- | --- |
+| `tablename` | `sys_report` | Audited table modified |
+| `fieldname` | `name`, `DELETED` | Field updated or deletion marker |
+| `newvalue` | `ATOMIC_T1213_P10_TEST_REPORT` | New field value |
+| `user` | `t1213_admin` | Acting username |
+
+## Minimal pySigma Field-Rename Pipeline Example
+
+To compile these rules for Splunk, KQL (Sentinel), or Lucene/ES|QL, map `product: servicenow` + `service: <table>` to your target index/table and rename only the fields your ingestion connector alters:
+
+```yaml
+name: ServiceNow Native to Custom SIEM Pipeline
+priority: 20
+transformations:
+  - id: snow_logsource_table
+    type: set_state
+    key: table
+    val: syslog_transaction
+    rule_conditions:
+      - type: logsource
+        product: servicenow
+        service: syslog_transaction
+```

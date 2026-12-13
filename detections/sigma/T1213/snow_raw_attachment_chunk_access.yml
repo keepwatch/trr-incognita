@@ -1,0 +1,35 @@
+title: ServiceNow Direct Attachment Chunk Table Access via REST Table API
+id: 7a3d2f81-4e6b-4c19-9b42-81c4f0a21e01
+status: experimental
+description: |
+  Identifies direct REST Table API reads against ServiceNow's raw attachment
+  binary chunk table (sys_attachment_doc). Normal users download attachments
+  via /sys_attachment.do or the Attachment REST API (/api/now/attachment);
+  reading sys_attachment_doc directly reconstructs file contents while
+  bypassing sysevent (attachment.read) telemetry and stripping the target
+  attachment sys_id from syslog_transaction.url (TRR9001.SNOW.A).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-13
+tags:
+  - attack.collection
+  - attack.t1213
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection:
+    type: 'rest'
+    url|startswith:
+      - '/api/now/table/sys_attachment_doc'
+      - '/api/now/v1/table/sys_attachment_doc'
+      - '/api/now/v2/table/sys_attachment_doc'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Authorized custom backup or archival integrations explicitly configured to read sys_attachment_doc
+level: high

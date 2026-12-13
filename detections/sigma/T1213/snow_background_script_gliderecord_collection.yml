@@ -1,0 +1,39 @@
+title: ServiceNow Background Script GlideRecord Collection on Sensitive Tables
+id: 1e6c3f94-7b25-4810-8c39-92f5d4e83b06
+status: experimental
+description: |
+  Identifies privileged Background Script executions (/sys.scripts.do) recorded
+  in syslog (source=ScriptBackgroundCheck) that instantiate GlideRecord or
+  GlideSysAttachment against high-value repository tables. Server-side
+  GlideRecord queries bypass table ACLs and kb_use tracking (TRR9001.SNOW.J).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-13
+tags:
+  - attack.collection
+  - attack.t1213
+logsource:
+  product: servicenow
+  service: syslog
+detection:
+  selection_source:
+    source: 'ScriptBackgroundCheck'
+  selection_api:
+    message|contains:
+      - 'GlideRecord'
+      - 'GlideSysAttachment'
+  selection_target:
+    message|contains:
+      - 'kb_knowledge'
+      - 'sys_attachment'
+      - 'sys_attachment_doc'
+      - 'discovery_credentials'
+      - 'sys_user'
+      - 'sn_hr_core_case'
+      - 'sys_properties'
+      - 'sn_si_incident'
+  condition: selection_source and selection_api and selection_target
+falsepositives:
+  - Authorized ServiceNow administrators performing break-glass troubleshooting or data migration via Background Scripts
+level: high

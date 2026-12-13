@@ -1,0 +1,59 @@
+title: ServiceNow Bulk Attachment Downloads via Legacy UI Processor
+id: 6c2f8a47-3d91-4b5e-a418-27d9b3c64e07
+name: snow_attachment_read_base
+status: experimental
+description: |
+  Base rule capturing individual legacy UI attachment download events
+  (sysevent name=attachment.read) emitted by /sys_attachment.do
+  (TRR9001.SNOW.G). Paired with the correlation rule below to identify
+  high-volume attachment harvesting by a single user.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-13
+tags:
+  - attack.collection
+  - attack.t1213
+logsource:
+  product: servicenow
+  service: sysevent
+detection:
+  selection:
+    name: 'attachment.read'
+    table: 'sys_attachment'
+  filter_system:
+    user_name:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Normal single-file downloads from tickets or knowledge articles (alert via the paired correlation rule below)
+level: informational
+---
+title: ServiceNow High-Volume Attachment Harvesting via Legacy UI Processor
+id: 8d5a4e19-1f78-4c2b-9e63-35a1c8f92b08
+status: experimental
+description: |
+  Detects a single ServiceNow user downloading an unusually high number of
+  distinct file attachments within a 5-minute window via /sys_attachment.do
+  (TRR9001.SNOW.G). Tune the threshold and timespan to your environment's
+  baseline. Note: REST Attachment API downloads (TRR9001.SNOW.F) do not emit
+  attachment.read events and must be baselined separately on syslog_transaction.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-13
+correlation:
+  type: value_count
+  rules:
+    - snow_attachment_read_base
+  field: instance
+  group-by:
+    - user_name
+  timespan: 5m
+  condition:
+    gte: 20
+level: medium
+tags:
+  - attack.collection
+  - attack.t1213

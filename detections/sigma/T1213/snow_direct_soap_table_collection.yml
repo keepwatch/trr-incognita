@@ -1,0 +1,40 @@
+title: ServiceNow Direct SOAP Web Service Query Against Sensitive Tables
+id: 4b8a1d52-9c03-4d6e-9f72-64b2e8c19a05
+status: experimental
+description: |
+  Identifies inbound Direct SOAP Web Service queries (type=soap) targeting
+  high-value ServiceNow repository tables. Browser session cookies can
+  authenticate /{table}.do?SOAP directly without Basic Auth or WS-Security,
+  bypassing /api/now/* REST API Access Policies while omitting SOAPAction and
+  XML filter predicates from syslog_transaction (TRR9001.SNOW.H).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-13
+tags:
+  - attack.collection
+  - attack.t1213
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_soap:
+    type: 'soap'
+    url|startswith:
+      - '/kb_knowledge.do'
+      - '/sys_attachment.do'
+      - '/sys_attachment_doc.do'
+      - '/sys_user.do'
+      - '/discovery_credentials.do'
+      - '/sn_hr_core_case.do'
+      - '/cmdb_ci.do'
+      - '/sys_properties.do'
+      - '/sn_si_incident.do'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_soap and not filter_system
+falsepositives:
+  - Legacy SOAP or ServiceNow ODBC driver integrations (allowlist known integration accounts and source IPs)
+level: medium

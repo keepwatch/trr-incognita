@@ -1,0 +1,37 @@
+title: ServiceNow Opaque Envelope API Collection via Batch or GraphQL
+id: 2c9e5a14-8d31-4f7a-a103-59d6e2b48c02
+status: experimental
+description: |
+  Identifies inbound requests to ServiceNow's Batch REST API (/api/now/v1/batch)
+  or GraphQL API (/api/now/graphql). Both interfaces carry target table names
+  and query predicates inside POST JSON bodies that are not recorded in
+  syslog_transaction or database logs (even when glide.rest.debug or
+  glide.graphql.debug is enabled), allowing collection to conceal which tables
+  are queried (TRR9001.SNOW.B, TRR9001.SNOW.C). Baseline and exclude known
+  Next Experience / Workspace UI users and authorized integration accounts.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-13
+tags:
+  - attack.collection
+  - attack.t1213
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_batch:
+    type: 'batch_rest'
+    url|startswith: '/api/now/v1/batch'
+  selection_graphql:
+    type: 'rest'
+    url|startswith: '/api/now/graphql'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: (selection_batch or selection_graphql) and not filter_system
+falsepositives:
+  - Legitimate Next Experience / Workspace browser sessions invoking /api/now/graphql
+  - Authorized integration service accounts using the Batch API (allowlist by sys_created_by and remote_ip)
+level: low
