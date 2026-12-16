@@ -1,6 +1,6 @@
 # ServiceNow Sigma Field Mapping
 
-SigmaHQ does not yet maintain an official ServiceNow logsource taxonomy or processing pipeline. The rules under [`controls/sigma/T1213/`](../sigma/T1213/) therefore use ServiceNow's **native table and column names** (empirically verified on ServiceNow Brazil) so they remain directly readable and straightforward to map to any SIEM via a small pySigma processing pipeline.
+SigmaHQ does not yet maintain an official ServiceNow logsource taxonomy or processing pipeline. The rules under [`controls/sigma/`](../sigma/) therefore use ServiceNow's **native table and column names** (empirically verified on ServiceNow Brazil) so they remain directly readable and straightforward to map to any SIEM via a small pySigma processing pipeline.
 
 ## Logsource Convention
 
@@ -9,6 +9,7 @@ Every rule uses `product: servicenow` with `service` set to the exact ServiceNow
 | Sigma `logsource` | ServiceNow Source Table |
 | --- | --- |
 | `product: servicenow`, `service: syslog_transaction` | `syslog_transaction` |
+| `product: servicenow`, `service: ts_query` | `ts_query` |
 | `product: servicenow`, `service: sysevent` | `sysevent` |
 | `product: servicenow`, `service: syslog` | `syslog` |
 | `product: servicenow`, `service: sys_audit` | `sys_audit` |
@@ -24,9 +25,18 @@ Every rule uses `product: servicenow` with `service` set to the exact ServiceNow
 | `url` | `/api/now/table/sys_attachment_doc` | Relative request URI (params stripped on denylisted tables) | `url` / `Url_s` / `url.original` |
 | `sys_created_by` | `t1213_user`, `guest` | Authenticated username (or `guest` if unauthenticated) | `sys_created_by` / `CreatedBy_s` / `user.name` |
 | `remote_ip` | `203.0.113.10` | Client source IP address | `remote_ip` / `RemoteIp_s` / `source.ip` |
-| `output_length` | `106879` | Response size in bytes *(string in JSON API)* | `output_length` / `OutputLength_d` / `http.response.bytes` |
+| `output_length` | `106879`, `0` | Response size in bytes *(string in JSON API; `0` identifies Table API `HTTP 403` ACL denials)* | `output_length` / `OutputLength_d` / `http.response.bytes` |
+| `http_response_code` | `200` | Logged servlet response code *(caveat: empirically still records `200` even on Table API `HTTP 403` ACL rejections)* | `http_response_code` / `HttpStatus_d` / `http.response.status_code` |
 | `session` | `65FF984B...` | ServiceNow session identifier | `session` / `Session_s` / `event.id` |
 | `response_time` | `564` | Total transaction latency (ms) | `response_time` / `ResponseTime_d` / `event.duration` |
+
+### `ts_query`
+
+| Sigma Field (Native) | Example Observed Value | Meaning | Typical SIEM Mapping |
+| --- | --- | --- | --- |
+| `search_term` | `password` | Keyword submitted to `/api/now/globalsearch/search` | `search_term` / `SearchTerm_s` / `url.query` |
+| `user` | `95114126...` | Executing `sys_user` reference `sys_id` | `user` / `User_s` / `user.id` |
+| `sys_created_by` | `t1213_admin` | Acting username | `sys_created_by` / `CreatedBy_s` / `user.name` |
 
 ### `sysevent`
 
@@ -43,8 +53,9 @@ Every rule uses `product: servicenow` with `service` set to the exact ServiceNow
 
 | Sigma Field (Native) | Table | Example Observed Value | Meaning |
 | --- | --- | --- | --- |
-| `source` | `syslog` | `ScriptBackgroundCheck`, `SOAPProcessor` | Subsystem emitting the log entry |
-| `message` | `syslog` | `Background Script run by: ... var gr = new GlideRecord(...)` | Full log text (contains verbatim script or opt-in SOAP XML) |
+| `source` | `syslog` | `ScriptBackgroundCheck`, `SOAPProcessor`, `com.glide.ui.ServletErrorListener` | Subsystem emitting the log entry |
+| `level` | `syslog` | `0` (Info), `2` (Error — e.g., KMF `Access Denied` on `Password2` decryption) | Severity level in syslog |
+| `message` | `syslog` | `Background Script run by: ... var gr = new GlideRecord(...)` | Full log text (contains verbatim script, KMF denial error, or opt-in SOAP XML) |
 | `sys_created_by` | `syslog` | `t1213_admin` | Acting username |
 | `script` | `sys_script_execution_history` | `var gr = new GlideRecord('kb_knowledge');...` | Verbatim executed background script |
 | `result` | `sys_script_execution_history` | `*** Script: ...` | Script execution output |
