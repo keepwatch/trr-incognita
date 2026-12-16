@@ -1,0 +1,36 @@
+title: ServiceNow CMDB Server Bulk Export or SOAP Enumeration
+id: 9d2f3b04-5c86-4e21-8d95-2b3c4d5e6f02
+status: experimental
+description: |
+  Detects URL list export processors (?CSV, ?JSONv2, ?XML) or Direct SOAP
+  (?SOAP) enumeration of CMDB server and computer inventory tables
+  (cmdb_ci_server, cmdb_ci_computer, cmdb_ci_network_adapter) (TRR8FD520.SNOW.D/E).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.discovery
+  - attack.t1018
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_type:
+    type:
+      - 'json'
+      - 'export'
+      - 'soap'
+  selection_table:
+    url|contains:
+      - 'cmdb_ci_server'
+      - 'cmdb_ci_computer'
+      - 'cmdb_ci_network_adapter'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_type and selection_table and not filter_system
+falsepositives:
+  - Scheduled CMDB administrator exports or authorized external CMDB SOAP sync
+level: medium

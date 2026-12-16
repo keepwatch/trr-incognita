@@ -46,6 +46,32 @@
         "J": ["P11"]
       },
       "atomics": ["atomics/T1213/T1213.yaml"]
+    },
+    {
+      "id": "TRR8FD520",
+      "title": "Remote System Discovery (ServiceNow)",
+      "platform": "snow",
+      "external_ids": ["T1018"],
+      "tactics": ["Discovery"],
+      "status": "assembled",
+      "candidates": ["P1", "P2", "P3", "P4", "P5", "P6", "P7"],
+      "procedures": {
+        "A": "REST Table API MID Server and CMDB Enumeration",
+        "B": "REST Batch API Opaque-Envelope Discovery",
+        "C": "GraphQL API Infrastructure Query",
+        "D": "Direct URL Export Processor Enumeration",
+        "E": "Direct SOAP Web Service Enumeration",
+        "F": "Server-Side Background Script Discovery"
+      },
+      "candidate_map": {
+        "A": ["P1", "P2"],
+        "B": ["P3"],
+        "C": ["P4"],
+        "D": ["P5"],
+        "E": ["P6"],
+        "F": ["P7"]
+      },
+      "atomics": ["atomics/T1018/T1018.yaml"]
     }
   ]
 }

@@ -1,0 +1,16 @@
+{
+  "trr_id": "TRR8FD520",
+  "platform": "snow",
+  "external_ids": ["T1018"],
+  "atomic_file": "atomics/T1018/T1018.yaml",
+  "status": "assembled",
+  "tests": [
+    {"candidate_id": "P1", "canonical_procedure": "TRR8FD520.SNOW.A", "atomic_test_name": "TRR8FD520.SNOW.A — ServiceNow MID Server and CMDB Table Enumeration via REST Table API", "executed": true},
+    {"candidate_id": "P2", "canonical_procedure": "TRR8FD520.SNOW.A", "atomic_test_name": "TRR8FD520.SNOW.A — ServiceNow MID Server and CMDB Table Enumeration via REST Table API", "executed": true},
+    {"candidate_id": "P3", "canonical_procedure": "TRR8FD520.SNOW.B", "atomic_test_name": "TRR8FD520.SNOW.B — ServiceNow Batch API Opaque MID and CMDB Discovery", "executed": true},
+    {"candidate_id": "P4", "canonical_procedure": "TRR8FD520.SNOW.C", "atomic_test_name": "TRR8FD520.SNOW.C — ServiceNow GraphQL MID and CMDB Discovery", "executed": true},
+    {"candidate_id": "P5", "canonical_procedure": "TRR8FD520.SNOW.D", "atomic_test_name": "TRR8FD520.SNOW.D — ServiceNow URL Export Processor CMDB Server Enumeration", "executed": true},
+    {"candidate_id": "P6", "canonical_procedure": "TRR8FD520.SNOW.E", "atomic_test_name": "TRR8FD520.SNOW.E — ServiceNow Direct SOAP CMDB Server Enumeration", "executed": true},
+    {"candidate_id": "P7", "canonical_procedure": "TRR8FD520.SNOW.F", "atomic_test_name": "TRR8FD520.SNOW.F — ServiceNow Background Script MID Server and CMDB Sweep", "executed": true}
+  ]
+}

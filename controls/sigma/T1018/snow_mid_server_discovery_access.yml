@@ -1,0 +1,36 @@
+title: ServiceNow MID Server and Discovery Range Discovery via API or Export
+id: 8c1e2a93-4b75-4f10-9c84-1a2b3c4d5e01
+status: experimental
+description: |
+  Detects queries targeting ServiceNow MID Server control tables (ecc_agent*)
+  and discovery IP range tables via REST Table API, URL export processors, or
+  Direct SOAP (TRR8FD520.SNOW.A/D/E). None of these tables are in
+  glide.parameter.dump.table_denylist; output_length='0' flags denied itil probes.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.discovery
+  - attack.t1018
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection:
+    type:
+      - 'rest'
+      - 'json'
+      - 'export'
+      - 'soap'
+    url|contains:
+      - 'ecc_agent'
+      - 'discovery_range_item'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Authorized MID Server administration UI actions or CMDB/Discovery dashboard refreshes
+level: medium

@@ -25,5 +25,6 @@ Effective defense therefore combines **preventive hardening & friction** (disabl
 | [`servicenow/INGESTION.md`](servicenow/INGESTION.md) | Platform-wide ServiceNow telemetry ingestion guide (`syslog_transaction`, `ts_query`, `sysevent`, `syslog`, `sys_script_execution_history`, `sys_audit`, `sys_rate_limit_violations`, and node `v_logfiles` via LES vs. Table API polling vs. API gateway) |
 | [`servicenow/FIELD_MAPPING.md`](servicenow/FIELD_MAPPING.md) | Portable Sigma `logsource` taxonomy and field mappings to Splunk, Microsoft Sentinel, and Elastic ECS |
 | [`sigma/T1213/`](sigma/T1213/) | Experimental behavioral Sigma rules targeting empirically verified ServiceNow collection chokepoints (`snow_opaque_api_collection.yml` also covers Batch/GraphQL search in `TRR22BC53.SNOW.E` and `TRR22BC53.SNOW.F`) |
+| [`sigma/T1018/`](sigma/T1018/) | Experimental behavioral Sigma rules for MID Server (`ecc_agent*`), `discovery_range_item`, CMDB server export/SOAP, and Background Script infrastructure discovery (`TRR8FD520.SNOW.A`–`F`) |
 
 > **Status**: All Sigma rules ship `status: experimental` and require environment-specific baselining (allowlisting known integration accounts, MID Servers, and authorized automation).

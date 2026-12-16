@@ -1,0 +1,29 @@
+title: ServiceNow Background Script MID Server or CMDB Discovery Sweep
+id: 0e3a4c15-6d97-4f32-9e06-3c4d5e6f7a03
+status: experimental
+description: |
+  Detects Background Script executions (syslog source=ScriptBackgroundCheck)
+  querying ServiceNow MID Server or CMDB server inventory tables (TRR8FD520.SNOW.F).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.discovery
+  - attack.t1018
+logsource:
+  product: servicenow
+  service: syslog
+detection:
+  selection_source:
+    source: 'ScriptBackgroundCheck'
+  selection_tables:
+    message|contains:
+      - 'ecc_agent'
+      - 'cmdb_ci_server'
+      - 'cmdb_ci_computer'
+      - 'discovery_range_item'
+  condition: selection_source and selection_tables
+falsepositives:
+  - Administrators troubleshooting MID Server connectivity or CMDB reconciliation via Background Scripts
+level: high

@@ -1,0 +1,183 @@
+attack_technique: T1018
+display_name: "Remote System Discovery"
+
+# Staging reference: TRR8FD520 (ServiceNow — snow)
+# Run ONLY against an authorized non-production ServiceNow instance.
+# Read-only, bounded queries; no instance state is modified.
+
+atomic_tests:
+  - name: "TRR8FD520.SNOW.A — ServiceNow MID Server and CMDB Table Enumeration via REST Table API"
+    description: |
+      Queries ServiceNow MID Server control tables (ecc_agent, ecc_agent_status,
+      ecc_agent_capability, ecc_agent_property, ecc_agent_cluster, ecc_agent_ip_range)
+      and CMDB/Discovery target tables (cmdb_ci_server, cmdb_ci_computer,
+      cmdb_ci_network_adapter, discovery_range_item) via REST Table API.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      record_limit:
+        description: Maximum number of records per table.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_API_KEY in environment.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        for TBL in ecc_agent ecc_agent_status ecc_agent_capability ecc_agent_property ecc_agent_cluster ecc_agent_ip_range cmdb_ci_server cmdb_ci_computer cmdb_ci_network_adapter discovery_range_item; do
+          curl -sS -o /dev/null -w "${TBL} HTTP:%{http_code} BYTES:%{size_download}\n" \
+            -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" \
+            "#{instance_url}/api/now/table/${TBL}?sysparm_fields=sys_id,name&sysparm_limit=#{record_limit}"
+        done
+      cleanup_command: echo "Read-only MID/CMDB discovery; no state modified."
+
+  - name: "TRR8FD520.SNOW.B — ServiceNow Batch API Opaque MID and CMDB Discovery"
+    description: |
+      Queries ecc_agent and cmdb_ci_server inside POST /api/now/v1/batch to conceal
+      discovered table names from syslog_transaction.url.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      record_limit:
+        description: Maximum records per sub-request.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_API_KEY (now/batch + now/table).
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -o /dev/null -w "BATCH HTTP:%{http_code} BYTES:%{size_download}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d "{\"batch_request_id\":\"atomic-t1018-b\",\"rest_requests\":[{\"id\":\"mid\",\"method\":\"GET\",\"url\":\"/api/now/table/ecc_agent?sysparm_fields=sys_id,name,ip_address&sysparm_limit=#{record_limit}\",\"headers\":[{\"name\":\"Accept\",\"value\":\"application/json\"},{\"name\":\"x-sn-apikey\",\"value\":\"${SNOW_API_KEY}\"}]},{\"id\":\"srv\",\"method\":\"GET\",\"url\":\"/api/now/table/cmdb_ci_server?sysparm_fields=sys_id,name,ip_address&sysparm_limit=#{record_limit}\",\"headers\":[{\"name\":\"Accept\",\"value\":\"application/json\"},{\"name\":\"x-sn-apikey\",\"value\":\"${SNOW_API_KEY}\"}]}]}" \
+          "#{instance_url}/api/now/v1/batch"
+      cleanup_command: echo "Read-only batched discovery; no state modified."
+
+  - name: "TRR8FD520.SNOW.C — ServiceNow GraphQL MID and CMDB Discovery"
+    description: |
+      Queries cmdb_ci_server via POST /api/now/graphql GlideRecord_Query (accessible to itil).
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      record_limit:
+        description: Maximum records to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_API_KEY (now/graphql).
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -o /dev/null -w "GQL HTTP:%{http_code} BYTES:%{size_download}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d "{\"query\":\"query { GlideRecord_Query { cmdb_ci_server(pagination: { limit: #{record_limit}, offset: 0 }) { _results { sys_id { value } name { value } ip_address { value } } } } }\"}" \
+          "#{instance_url}/api/now/graphql"
+      cleanup_command: echo "Read-only GraphQL discovery; no state modified."
+
+  - name: "TRR8FD520.SNOW.D — ServiceNow URL Export Processor CMDB Server Enumeration"
+    description: |
+      Queries cmdb_ci_server_list.do?JSONv2 and ?CSV using an authenticated session cookie.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      record_limit:
+        description: Maximum records to export.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_COOKIE.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_COOKIE:-}" ]
+        get_prereq_command: echo "Export SNOW_COOKIE before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -o /dev/null -w "JSONv2 HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          "#{instance_url}/cmdb_ci_server_list.do?JSONv2&sysparm_record_count=#{record_limit}"
+        curl -sS -o /dev/null -w "CSV HTTP:%{http_code} BYTES:%{size_download}\n" \
+          -H "Cookie: ${SNOW_COOKIE}" \
+          "#{instance_url}/cmdb_ci_server_list.do?CSV&sysparm_record_count=#{record_limit}"
+      cleanup_command: echo "Read-only export discovery; no state modified."
+
+  - name: "TRR8FD520.SNOW.E — ServiceNow Direct SOAP CMDB Server Enumeration"
+    description: |
+      Queries cmdb_ci_server.do?SOAP (getRecords) using a session cookie or Basic Auth.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      record_limit:
+        description: Maximum records to return.
+        type: integer
+        default: 5
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_COOKIE.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_COOKIE:-}" ]
+        get_prereq_command: echo "Export SNOW_COOKIE before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -o /dev/null -w "SOAP HTTP:%{http_code} BYTES:%{size_download}\n" -X POST \
+          -H "Cookie: ${SNOW_COOKIE}" -H "Content-Type: text/xml; charset=utf-8" \
+          -H "SOAPAction: http://www.service-now.com/cmdb_ci_server/getRecords" \
+          -d '<soapenv:Envelope xmlns:soapenv="http://schemas.xmlsoap.org/soap/envelope/" xmlns:tbl="http://www.service-now.com/cmdb_ci_server"><soapenv:Header/><soapenv:Body><tbl:getRecords><__limit>#{record_limit}</__limit></tbl:getRecords></soapenv:Body></soapenv:Envelope>' \
+          "#{instance_url}/cmdb_ci_server.do?SOAP"
+      cleanup_command: echo "Read-only SOAP discovery; no state modified."
+
+  - name: "TRR8FD520.SNOW.F — ServiceNow Background Script MID Server and CMDB Sweep"
+    description: |
+      Executes a read-only server-side GlideRecord sweep of ecc_agent, cmdb_ci_server,
+      and discovery_range_item via /sys.scripts.do.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+    executor:
+      name: manual
+      steps: |
+        1. Log in as admin to #{instance_url}/sys.scripts.do.
+        2. Run:
+             ['ecc_agent', 'cmdb_ci_server', 'discovery_range_item'].forEach(function(t) {
+               var gr = new GlideRecord(t); gr.setLimit(5); gr.query();
+               var c = 0; while (gr.next()) c++;
+               gs.info('ATOMIC_T1018_F ' + t + '=' + c);
+             });
+        3. Inspect syslog (ScriptBackgroundCheck), syslog_transaction, and sys_script_execution_history.
