@@ -1,0 +1,87 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": { "x": 0, "y": 0 },
+      "caption": "Authenticate Privileged REST Request",
+      "labels": ["REST API Access Policy"],
+      "properties": {
+        "auth": "x-sn-apikey / OAuth / Cookie",
+        "role": "admin / credential role"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#ffffff",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": { "x": 400, "y": 0 },
+      "caption": "Query Credential Store Table",
+      "labels": ["syslog_transaction"],
+      "properties": {
+        "type": "rest",
+        "url": "/api/now/table/{cred_table}",
+        "denylist": "inherited by child tables",
+        "non_denylist": "params preserved"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": { "x": 820, "y": 0 },
+      "caption": "Decrypt Password2 on Serialization",
+      "labels": ["Unlogged"],
+      "properties": {
+        "kmf_syslog": "none (trusted REST layer)",
+        "sys_audit": "none (read-only)",
+        "display_value": "masked **********"
+      },
+      "style": {
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n3",
+      "position": { "x": 1220, "y": 0 },
+      "caption": "Return Cleartext Secret Values",
+      "labels": ["Unlogged Payload"],
+      "properties": {
+        "value": "plaintext Password2 and string secrets"
+      },
+      "style": {
+        "border-color": "#000000",
+        "node-color": "#ffffff",
+        "outside-position": "bottom"
+      }
+    }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP GET", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "ACL allows", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "serialize JSON", "properties": {}, "style": {} }
+  ]
+}

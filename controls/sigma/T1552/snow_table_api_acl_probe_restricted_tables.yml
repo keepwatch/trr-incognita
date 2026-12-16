@@ -1,0 +1,61 @@
+title: ServiceNow REST Table API ACL Denials Against Restricted Code and Credential Tables
+id: 4c9a2d53-8a61-4b3f-b742-6d5a3e9f2c33
+status: experimental
+description: |
+  Detects low-privilege REST Table API probes against restricted script,
+  ECC Queue, and credential tables that were rejected by table ACLs
+  (HTTP 403). Empirically on ServiceNow Brazil, syslog_transaction still
+  records http_response_code='200' on these 403 rejections and syslog/sysevent/
+  security_log_0.txt log zero entries; output_length='0' is the sole reliable
+  database indicator of a failed Table API read ACL probe (TRR22BC53.SNOW.B/C).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.credential_access
+  - attack.t1552
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_type:
+    type: 'rest'
+    output_length: '0'
+  selection_table:
+    url|startswith:
+      - '/api/now/table/sys_script_include'
+      - '/api/now/v1/table/sys_script_include'
+      - '/api/now/v2/table/sys_script_include'
+      - '/api/now/table/sys_script'
+      - '/api/now/v1/table/sys_script'
+      - '/api/now/v2/table/sys_script'
+      - '/api/now/table/sys_rest_message_fn'
+      - '/api/now/v1/table/sys_rest_message_fn'
+      - '/api/now/v2/table/sys_rest_message_fn'
+      - '/api/now/table/ecc_queue'
+      - '/api/now/v1/table/ecc_queue'
+      - '/api/now/v2/table/ecc_queue'
+      - '/api/now/table/ecc_agent_property'
+      - '/api/now/v1/table/ecc_agent_property'
+      - '/api/now/v2/table/ecc_agent_property'
+      - '/api/now/table/discovery_credentials'
+      - '/api/now/v1/table/discovery_credentials'
+      - '/api/now/v2/table/discovery_credentials'
+      - '/api/now/table/api_key_credentials'
+      - '/api/now/v1/table/api_key_credentials'
+      - '/api/now/v2/table/api_key_credentials'
+      - '/api/now/table/sys_auth_profile_basic'
+      - '/api/now/v1/table/sys_auth_profile_basic'
+      - '/api/now/v2/table/sys_auth_profile_basic'
+      - '/api/now/table/sys_connection'
+      - '/api/now/v1/table/sys_connection'
+      - '/api/now/v2/table/sys_connection'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_type and selection_table and not filter_system
+falsepositives:
+  - Misconfigured integrations or portal components querying restricted tables without required roles
+level: high

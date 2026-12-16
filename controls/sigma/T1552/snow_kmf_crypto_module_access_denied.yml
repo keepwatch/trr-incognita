@@ -1,0 +1,35 @@
+title: ServiceNow KMF Cryptographic Module Access Denial or Deprecated GlideEncrypter Call
+id: 7b9d6f86-1e94-4d70-aa75-9a8d6f2c5f66
+status: experimental
+description: |
+  Detects Key Management Framework (KMF) Module Access Policy denials when a
+  server-side script attempts to decrypt Password2 fields via getDecryptedValue()
+  (emitting a level=2 syslog error from com.glide.ui.ServletErrorListener
+  referencing KB1112530), as well as SecurityException failures from deprecated
+  GlideEncrypter calls (KB1320986) (TRR22BC53.SNOW.D).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.credential_access
+  - attack.t1552
+logsource:
+  product: servicenow
+  service: syslog
+detection:
+  selection_kmf_denial:
+    source: 'com.glide.ui.ServletErrorListener'
+    level: '2'
+    message|contains:
+      - 'Access Denied to cryptographic module'
+      - 'KB1112530'
+      - 'com_glide_web_service_consumer_glideencrypter'
+  selection_glideencrypter_exc:
+    message|contains:
+      - 'Unsupported call to GlideEncrypter'
+      - 'KB1320986'
+  condition: selection_kmf_denial or selection_glideencrypter_exc
+falsepositives:
+  - Legacy scoped scripts or post-upgrade integrations missing an authorized KMF caller policy
+level: high

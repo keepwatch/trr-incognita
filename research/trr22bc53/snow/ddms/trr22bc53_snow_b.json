@@ -1,0 +1,87 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": { "x": 0, "y": 0 },
+      "caption": "Authenticate REST Request",
+      "labels": ["REST API Access Policy"],
+      "properties": {
+        "auth": "x-sn-apikey / OAuth / Cookie",
+        "api_path": "now/table"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#ffffff",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": { "x": 400, "y": 0 },
+      "caption": "Query Table with Search Predicate",
+      "labels": ["syslog_transaction"],
+      "properties": {
+        "type": "rest",
+        "url": "/api/now/table/{table}",
+        "params": "stripped if in table_denylist",
+        "denied_403": "http_response_code=200, out=0"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": { "x": 820, "y": 0 },
+      "caption": "Evaluate ACLs and Execute Search",
+      "labels": ["Unlogged"],
+      "properties": {
+        "operators": "123TEXTQUERY321 / LIKE / ENDSWITH",
+        "ts_query": "bypassed (0 rows)",
+        "sys_audit": "none (read-only)"
+      },
+      "style": {
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n3",
+      "position": { "x": 1220, "y": 0 },
+      "caption": "Return Cleartext Table Rows",
+      "labels": ["Unlogged Payload"],
+      "properties": {
+        "data": "scripts / notes / payloads / filenames"
+      },
+      "style": {
+        "border-color": "#000000",
+        "node-color": "#ffffff",
+        "outside-position": "bottom"
+      }
+    }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP GET", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "filter table", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "ACL allows", "properties": {}, "style": {} }
+  ]
+}

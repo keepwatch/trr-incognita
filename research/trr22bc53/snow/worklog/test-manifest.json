@@ -3,83 +3,77 @@
   "platform": "snow",
   "external_ids": ["T1552"],
   "atomic_file": "atomics/T1552/T1552.yaml",
-  "telemetry_drop_dir": "research/trr22bc53/snow/telemetry/",
-  "recommended_telemetry_tables": [
-    "syslog_transaction",
-    "ts_query",
-    "ts_query_kb",
-    "syslog",
-    "sysevent",
-    "sys_audit",
-    "sys_script_execution_history"
-  ],
-  "candidates": [
+  "status": "assembled",
+  "tests": [
     {
-      "id": "P1",
-      "name": "Global / Zing UI Full-Text Secret Search",
-      "art_tests": ["P1 — ServiceNow Global Text Search for Credentials (text_search.do)"],
-      "drop_subdir": "telemetry/P1",
-      "tables_to_export": ["syslog_transaction", "ts_query", "ts_query_kb", "sysevent"],
-      "notes": "Requires SNOW_COOKIE; verifies whether search terms appear in ts_query and syslog_transaction.url."
+      "candidate_id": "P1",
+      "canonical_procedure": "TRR22BC53.SNOW.A",
+      "atomic_test_name": "TRR22BC53.SNOW.A — ServiceNow Global Zing Full-Text Secret Search",
+      "telemetry_dir": "telemetry/P1_gsearch_api",
+      "executed": true
     },
     {
-      "id": "P2",
-      "name": "Table API Zing (123TEXTQUERY321) and Substring (LIKE) Search on Unstructured Tables",
-      "art_tests": [
-        "P2a — ServiceNow Table API Zing Full-Text Secret Search (123TEXTQUERY321)",
-        "P2b — ServiceNow Table API Substring Secret Search Across Unstructured Tables"
-      ],
-      "drop_subdir": "telemetry/P2",
-      "tables_to_export": ["syslog_transaction", "ts_query", "ts_query_kb"],
-      "notes": "Compares non-denylisted incident vs. denylisted sys_journal_field/kb_knowledge/sys_email and tests ts_query bypass."
+      "candidate_id": "P2a",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Table API Zing Full-Text Secret Search (123TEXTQUERY321)",
+      "telemetry_dir": "telemetry/P2a",
+      "executed": true
     },
     {
-      "id": "P3",
-      "name": "Platform Code and System Property Secret Enumeration",
-      "art_tests": ["P3 — ServiceNow Script and System Property Secret Search"],
-      "drop_subdir": "telemetry/P3",
-      "tables_to_export": ["syslog_transaction", "syslog"],
-      "notes": "Queries sys_script_include, sys_script, sys_properties, and sys_rest_message_fn for hardcoded secret keywords."
+      "candidate_id": "P2b",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Table API Substring Secret Search Across Unstructured Tables",
+      "telemetry_dir": "telemetry/P2b",
+      "executed": true
     },
     {
-      "id": "P4",
-      "name": "Native Credential, OAuth and Certificate Store Enumeration",
-      "art_tests": ["P4 — ServiceNow Credential, OAuth, and Certificate Table Enumeration"],
-      "drop_subdir": "telemetry/P4",
-      "tables_to_export": ["syslog_transaction", "syslog", "sysevent"],
-      "notes": "Probes ACL exposure and field masking on discovery_credentials, oauth_entity, sys_auth_profile_basic, and sys_certificate."
+      "candidate_id": "P3",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Script and System Property Secret Search",
+      "telemetry_dir": "telemetry/P3",
+      "executed": true
     },
     {
-      "id": "P5",
-      "name": "Attachment Metadata Secret-Filename Hunting",
-      "art_tests": ["P5 — ServiceNow Attachment Metadata Hunting for Secret Filenames"],
-      "drop_subdir": "telemetry/P5",
-      "tables_to_export": ["syslog_transaction", "sysevent"],
-      "notes": "Queries sys_attachment for .pem, .key, .env, .pfx, password, secret; confirms denylist stripping."
+      "candidate_id": "P5",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Attachment Metadata Hunting for Secret Filenames",
+      "telemetry_dir": "telemetry/P5",
+      "executed": true
     },
     {
-      "id": "P6",
-      "name": "ECC Queue and MID Server Payload Secret Harvesting",
-      "art_tests": ["P6 — ServiceNow ECC Queue Payload Secret Search"],
-      "drop_subdir": "telemetry/P6",
-      "tables_to_export": ["syslog_transaction", "syslog"],
-      "notes": "Queries ecc_queue and ecc_agent_property for credential keywords in XML payloads."
+      "candidate_id": "P6",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow ECC Queue Payload Secret Search",
+      "telemetry_dir": "telemetry/P6",
+      "executed": true
     },
     {
-      "id": "P7",
-      "name": "Server-Side Secret Sweep and Password2 / KMF Decryption",
-      "art_tests": ["P7 — ServiceNow Server-Side Password2 Decryption Validation (sys.scripts.do)"],
-      "drop_subdir": "telemetry/P7",
-      "tables_to_export": ["syslog_transaction", "syslog", "sys_script_execution_history", "sys_audit"],
-      "notes": "Manual admin test against a temporary synthetic Password2 record to observe GlideEncrypter vs. getDecryptedValue() and KMF logging."
+      "candidate_id": "P4",
+      "canonical_procedure": "TRR22BC53.SNOW.C",
+      "atomic_test_name": "TRR22BC53.SNOW.C — ServiceNow Credential, OAuth, and Certificate Store Enumeration",
+      "telemetry_dir": "telemetry/P4",
+      "executed": true
     },
     {
-      "id": "P8",
-      "name": "Opaque-Envelope Secret Search (Batch and GraphQL)",
-      "art_tests": ["P8 — ServiceNow Opaque-Envelope Secret Search via Batch and GraphQL"],
-      "drop_subdir": "telemetry/P8",
-      "tables_to_export": ["syslog_transaction", "ts_query", "syslog"],
-      "notes": "Runs secret-keyword queries against non-denylisted incident via Batch and GraphQL to confirm keyword concealment."
+      "candidate_id": "P7",
+      "canonical_procedure": "TRR22BC53.SNOW.D",
+      "atomic_test_name": "TRR22BC53.SNOW.D — ServiceNow Server-Side Password2 Decryption Validation (sys.scripts.do)",
+      "telemetry_dir": "telemetry/P7",
+      "executed": true
+    },
+    {
+      "candidate_id": "P8-Batch",
+      "canonical_procedure": "TRR22BC53.SNOW.E",
+      "atomic_test_name": "TRR22BC53.SNOW.E — ServiceNow REST Batch API Opaque-Envelope Secret Search",
+      "telemetry_dir": "telemetry/P8",
+      "executed": true
+    },
+    {
+      "candidate_id": "P8-GraphQL",
+      "canonical_procedure": "TRR22BC53.SNOW.F",
+      "atomic_test_name": "TRR22BC53.SNOW.F — ServiceNow GraphQL API Opaque-Envelope Secret Search",
+      "telemetry_dir": "telemetry/P8",
+      "executed": true
     }
   ]
 }

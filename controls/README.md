@@ -17,13 +17,14 @@ Effective defense therefore combines **preventive hardening & friction** (disabl
    - Privileged server-side `GlideRecord` reads via Background Scripts (`sys.scripts.do`)
 3. **Volumetric, Velocity & Identity-Context Correlation** — Catch legitimate-interface scraping (`Table API`, `Attachment REST API`, `sys_attachment.do`) via per-user/per-session spikes in `output_length` bytes, distinct `sys_attachment` `instance` IDs (`sysevent` `attachment.read`), `sys_rate_limit_violations`, or off-egress/session-hijack anomalies.
 
-## ServiceNow (`T1213` / `TRR013EE1`) Artifacts
+## ServiceNow (`T1213` / `TRR013EE1` & `T1552` / `TRR22BC53`) Artifacts
 
 | Artifact | Purpose |
 | --- | --- |
-| [`servicenow/DEFENSIVE_RECOMMENDATIONS.md`](servicenow/DEFENSIVE_RECOMMENDATIONS.md) | Why collection detection is opportunistic, which interfaces to disable/restrict, and how to throttle bulk exfiltration (`sys_rate_limit_rules`, export caps, quotas, IP pinning) |
-| [`servicenow/INGESTION.md`](servicenow/INGESTION.md) | Which ServiceNow tables to ingest, collection methods (LES vs. Table API polling), and privacy-preserving log processing |
+| [`servicenow/DEFENSIVE_RECOMMENDATIONS.md`](servicenow/DEFENSIVE_RECOMMENDATIONS.md) | Platform-wide ServiceNow hardening: interface lockdown (Batch, GraphQL, SOAP, credential stores, `sys_attachment_doc`, public widgets), exact 11-table `glide.parameter.dump.table_denylist` tuning + log-pipeline scrubbing/HMAC specification, `output_length=0` ACL-probe detection, and bulk-exfiltration throttling (`sys_rate_limit_rules`, export caps, quotas, IP pinning) |
+| [`servicenow/INGESTION.md`](servicenow/INGESTION.md) | Platform-wide ServiceNow telemetry ingestion guide (`syslog_transaction`, `ts_query`, `sysevent`, `syslog`, `sys_script_execution_history`, `sys_audit`, `sys_rate_limit_violations`, and node `v_logfiles` via LES vs. Table API polling vs. API gateway) |
 | [`servicenow/FIELD_MAPPING.md`](servicenow/FIELD_MAPPING.md) | Portable Sigma `logsource` taxonomy and field mappings to Splunk, Microsoft Sentinel, and Elastic ECS |
-| [`sigma/T1213/`](sigma/T1213/) | Experimental behavioral Sigma rules targeting empirically verified ServiceNow collection chokepoints |
+| [`sigma/T1213/`](sigma/T1213/) | Experimental behavioral Sigma rules targeting empirically verified ServiceNow collection chokepoints (`snow_opaque_api_collection.yml` also covers Batch/GraphQL search in `TRR22BC53.SNOW.E` and `TRR22BC53.SNOW.F`) |
+| [`sigma/T1552/`](sigma/T1552/) | Experimental behavioral Sigma rules for ServiceNow credential hunting, `output_length=0` ACL probes, REST `Password2` store access, Background Script decryption, and KMF `Access Denied` errors (`TRR22BC53.SNOW.A`–`D`) |
 
 > **Status**: All Sigma rules ship `status: experimental` and require environment-specific baselining (allowlisting known integration accounts, MID Servers, and authorized automation).
