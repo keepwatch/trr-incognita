@@ -1,0 +1,42 @@
+title: ServiceNow Role, Group, Hierarchy, or Delegation Modification via REST or SOAP
+id: 1a4b5c26-7e08-4a43-8f17-4d5e6f7a8b01
+status: experimental
+description: |
+  Detects inbound REST Table API or Direct SOAP transactions targeting
+  ServiceNow privilege and delegation tables (sys_user_has_role,
+  sys_user_grmember, sys_user_role_contains, sys_user_delegate) with non-zero
+  non-empty responses indicating successful writes (TRR3A7ACE.SNOW.A-D, F).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.privilege_escalation
+  - attack.persistence
+  - attack.t1098.003
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_type:
+    type:
+      - 'rest'
+      - 'soap'
+  selection_table:
+    url|contains:
+      - 'sys_user_has_role'
+      - 'sys_user_grmember'
+      - 'sys_user_role_contains'
+      - 'sys_user_delegate'
+  filter_read_or_denied:
+    output_length:
+      - '0'
+      - '13'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_type and selection_table and not filter_read_or_denied and not filter_system
+falsepositives:
+  - Authorized identity governance (IGA) connectors or IAM administrators provisioning roles via API
+level: medium

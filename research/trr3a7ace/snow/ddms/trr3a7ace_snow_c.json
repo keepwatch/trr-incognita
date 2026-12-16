@@ -1,0 +1,14 @@
+{
+  "style": { "font-family": "sans-serif", "background-color": "#ffffff", "node-color": "#ffffff", "border-width": 4, "border-color": "#000000", "radius": 52, "outside-position": "auto", "caption-font-size": 15, "label-font-size": 13, "label-border-width": 2, "property-font-size": 13, "arrow-width": 4, "arrow-color": "#000000", "type-font-size": 14 },
+  "nodes": [
+    { "id": "n0", "position": { "x": 0, "y": 0 }, "caption": "Authenticate REST Request", "labels": ["REST API Access Policy"], "properties": { "auth": "x-sn-apikey / OAuth / Cookie", "api_path": "now/table" }, "style": { "border-color": "#0062b1", "node-color": "#ffffff", "outside-position": "top" } },
+    { "id": "n1", "position": { "x": 400, "y": 0 }, "caption": "Insert Role Inheritance Edge", "labels": ["syslog_transaction"], "properties": { "type": "rest", "url": "/api/now/table/sys_user_role_contains?" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } },
+    { "id": "n2", "position": { "x": 820, "y": 0 }, "caption": "Propagate Transitive Role Grant", "labels": ["sysevent"], "properties": { "name": "text_index", "table": "sys_user_role_contains", "sys_audit_role": "0 rows" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "top" } },
+    { "id": "n3", "position": { "x": 1220, "y": 0 }, "caption": "Track Optional Edge Deletion", "labels": ["sys_audit", "security_log_0.txt (SECLOG)"], "properties": { "fieldname": "DELETED", "seclog": "sys_user_has_role recalc delete" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP POST", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "insert edge", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "DELETE (if reverted)", "properties": {}, "style": {} }
+  ]
+}

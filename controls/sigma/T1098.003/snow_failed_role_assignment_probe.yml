@@ -1,0 +1,35 @@
+title: ServiceNow Failed Low-Privilege Role Assignment Attempt
+id: 2b5c6d37-8f19-4b54-9a28-5e6f7a8b9c02
+status: experimental
+description: |
+  Detects rejected Table API requests against ServiceNow privilege-assignment
+  tables identified by output_length='0' in syslog_transaction (noting
+  http_response_code still records '200' on 403 rejections) (TRR3A7ACE.SNOW.A).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.privilege_escalation
+  - attack.t1098.003
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_type:
+    type: 'rest'
+    output_length: '0'
+  selection_table:
+    url|contains:
+      - 'sys_user_has_role'
+      - 'sys_user_grmember'
+      - 'sys_user_role_contains'
+      - 'sys_user_delegate'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_type and selection_table and not filter_system
+falsepositives:
+  - Expected DELETE 204 responses (output_length=0) when deprovisioning; correlate with POST/role-request context
+level: medium

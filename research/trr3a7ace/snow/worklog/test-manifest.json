@@ -1,0 +1,16 @@
+{
+  "trr_id": "TRR3A7ACE",
+  "platform": "snow",
+  "external_ids": ["T1098.003"],
+  "atomic_file": "atomics/T1098.003/T1098.003.yaml",
+  "status": "assembled",
+  "tests": [
+    {"candidate_id": "P1", "canonical_procedure": "TRR3A7ACE.SNOW.A", "atomic_test_name": "TRR3A7ACE.SNOW.A — ServiceNow Direct Role Assignment via REST Table API", "executed": true},
+    {"candidate_id": "P2", "canonical_procedure": "TRR3A7ACE.SNOW.B", "atomic_test_name": "TRR3A7ACE.SNOW.B — ServiceNow Indirect Role Grant via Group Membership", "executed": true},
+    {"candidate_id": "P3", "canonical_procedure": "TRR3A7ACE.SNOW.C", "atomic_test_name": "TRR3A7ACE.SNOW.C — ServiceNow Role Hierarchy Inheritance Poisoning (sys_user_role_contains)", "executed": true},
+    {"candidate_id": "P4", "canonical_procedure": "TRR3A7ACE.SNOW.D", "atomic_test_name": "TRR3A7ACE.SNOW.D — ServiceNow User Delegation Grant (sys_user_delegate)", "executed": true},
+    {"candidate_id": "P5", "canonical_procedure": "TRR3A7ACE.SNOW.E", "atomic_test_name": "TRR3A7ACE.SNOW.E — ServiceNow Batch API Opaque Role Assignment", "executed": true},
+    {"candidate_id": "P6", "canonical_procedure": "TRR3A7ACE.SNOW.F", "atomic_test_name": "TRR3A7ACE.SNOW.F — ServiceNow Direct SOAP Role Assignment", "executed": true},
+    {"candidate_id": "P7", "canonical_procedure": "TRR3A7ACE.SNOW.G", "atomic_test_name": "TRR3A7ACE.SNOW.G — ServiceNow Stealth Background Script Role Assignment (setWorkflow false)", "executed": true}
+  ]
+}

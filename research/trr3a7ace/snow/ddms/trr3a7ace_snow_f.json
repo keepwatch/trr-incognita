@@ -1,0 +1,14 @@
+{
+  "style": { "font-family": "sans-serif", "background-color": "#ffffff", "node-color": "#ffffff", "border-width": 4, "border-color": "#000000", "radius": 52, "outside-position": "auto", "caption-font-size": 15, "label-font-size": 13, "label-border-width": 2, "property-font-size": 13, "arrow-width": 4, "arrow-color": "#000000", "type-font-size": 14 },
+  "nodes": [
+    { "id": "n0", "position": { "x": 0, "y": 0 }, "caption": "Authenticate SOAP Request", "labels": ["Session / Basic Auth"], "properties": { "auth": "Cookie / Basic / WS-Security" }, "style": { "border-color": "#0062b1", "node-color": "#ffffff", "outside-position": "top" } },
+    { "id": "n1", "position": { "x": 400, "y": 0 }, "caption": "Invoke SOAP Role Insert", "labels": ["syslog_transaction"], "properties": { "type": "soap", "url": "/sys_user_has_role.do?SOAP" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } },
+    { "id": "n2", "position": { "x": 820, "y": 0 }, "caption": "Commit sys_user_has_role Record", "labels": ["security_log_0.txt (SECLOG)"], "properties": { "thread": "SOAPProcessorThread", "event": "GLIDE_RECORD_ACCESS (insert)" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "top" } },
+    { "id": "n3", "position": { "x": 1220, "y": 0 }, "caption": "Track Optional Revocation", "labels": ["sys_audit", "sys_audit_delete"], "properties": { "tablename": "sys_user_has_role", "fieldname": "DELETED" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP POST", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "SOAP insert", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "DELETE (if reverted)", "properties": {}, "style": {} }
+  ]
+}

@@ -1,0 +1,36 @@
+title: ServiceNow Background Script Stealth Role or Group Assignment
+id: 3c6d7e48-9a20-4c65-ab39-6f7a8b9c0d03
+status: experimental
+description: |
+  Detects privileged Background Scripts (/sys.scripts.do) recorded in syslog
+  (source=ScriptBackgroundCheck) modifying sys_user_has_role, sys_user_grmember,
+  sys_user_role_contains, or sys_user_delegate—including stealth attempts
+  combining setWorkflow(false) and autoSysFields(false) (TRR3A7ACE.SNOW.G).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-16
+tags:
+  - attack.privilege_escalation
+  - attack.persistence
+  - attack.t1098.003
+logsource:
+  product: servicenow
+  service: syslog
+detection:
+  selection_source:
+    source: 'ScriptBackgroundCheck'
+  selection_priv_table:
+    message|contains:
+      - 'sys_user_has_role'
+      - 'sys_user_grmember'
+      - 'sys_user_role_contains'
+      - 'sys_user_delegate'
+  selection_stealth:
+    message|contains:
+      - 'setWorkflow(false)'
+      - 'autoSysFields(false)'
+  condition: selection_source and (selection_priv_table or selection_stealth)
+falsepositives:
+  - Emergency administrator break-glass role remediation scripts
+level: high

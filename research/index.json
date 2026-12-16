@@ -46,6 +46,29 @@
         "J": ["P11"]
       },
       "atomics": ["atomics/T1213/T1213.yaml"]
+    },
+    {
+      "id": "TRR3A7ACE",
+      "title": "Account Manipulation: Additional Cloud Roles (ServiceNow)",
+      "platform": "snow",
+      "external_ids": ["T1098.003"],
+      "tactics": ["Privilege Escalation", "Persistence"],
+      "status": "assembled",
+      "candidates": ["P1", "P2", "P3", "P4", "P5", "P6", "P7"],
+      "procedures": {
+        "A": "Direct REST Table API Role Assignment",
+        "B": "Indirect Role Grant via Group Membership",
+        "C": "Role Hierarchy Inheritance Poisoning",
+        "D": "User Delegation Grant",
+        "E": "REST Batch API Opaque Role Assignment",
+        "F": "Direct SOAP Web Service Role Assignment",
+        "G": "Stealth Background Script Role Assignment"
+      },
+      "candidate_map": {
+        "A": ["P1"], "B": ["P2"], "C": ["P3"], "D": ["P4"],
+        "E": ["P5"], "F": ["P6"], "G": ["P7"]
+      },
+      "atomics": ["atomics/T1098.003/T1098.003.yaml"]
     }
   ]
 }

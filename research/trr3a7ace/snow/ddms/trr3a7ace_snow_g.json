@@ -1,0 +1,14 @@
+{
+  "style": { "font-family": "sans-serif", "background-color": "#ffffff", "node-color": "#ffffff", "border-width": 4, "border-color": "#000000", "radius": 52, "outside-position": "auto", "caption-font-size": 15, "label-font-size": 13, "label-border-width": 2, "property-font-size": 13, "arrow-width": 4, "arrow-color": "#000000", "type-font-size": 14 },
+  "nodes": [
+    { "id": "n0", "position": { "x": 0, "y": 0 }, "caption": "Authenticate Admin UI Session", "labels": ["Session Auth"], "properties": { "auth": "Cookie + sysparm_ck", "role": "admin" }, "style": { "border-color": "#0062b1", "node-color": "#ffffff", "outside-position": "top" } },
+    { "id": "n1", "position": { "x": 400, "y": 0 }, "caption": "Submit Stealth Script Assignment", "labels": ["syslog_transaction"], "properties": { "type": "other", "url": "/sys.scripts.do?...&script=..." }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } },
+    { "id": "n2", "position": { "x": 820, "y": 0 }, "caption": "Execute GlideRecord setWorkflow(false)", "labels": ["syslog", "sys_script_execution_history"], "properties": { "source": "ScriptBackgroundCheck", "flags": "setWorkflow(false) + autoSysFields(false)" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "top" } },
+    { "id": "n3", "position": { "x": 1220, "y": 0 }, "caption": "Record Kernel Security & Audit Logs", "labels": ["security_log_0.txt (SECLOG)", "sys_audit_delete"], "properties": { "seclog": "GLIDE_RECORD_ACCESS + BACKGROUND_SCRIPT_EXECUTION", "sys_audit": "DELETED still written" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP POST", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "eval script", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "DB insert/delete", "properties": {}, "style": {} }
+  ]
+}

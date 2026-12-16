@@ -1,0 +1,267 @@
+attack_technique: T1098.003
+display_name: "Account Manipulation: Additional Cloud Roles"
+
+# Staging reference: TRR3A7ACE (ServiceNow — snow)
+# Run ONLY against an authorized non-production ServiceNow instance.
+# All tests target reversible synthetic test fixtures and clean up automatically.
+
+atomic_tests:
+  - name: "TRR3A7ACE.SNOW.A — ServiceNow Direct Role Assignment via REST Table API"
+    description: |
+      Assigns a benign synthetic role to a synthetic user via POST /api/now/table/sys_user_has_role
+      and deletes the assignment in cleanup_command.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      target_user_sys_id:
+        description: 32-hex sys_id of synthetic test user.
+        type: string
+        default: 00000000000000000000000000000001
+      role_sys_id:
+        description: 32-hex sys_id of benign test role.
+        type: string
+        default: 00000000000000000000000000000002
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl, jq/python3, and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -w "\nHTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"user":"#{target_user_sys_id}","role":"#{role_sys_id}"}' \
+          "#{instance_url}/api/now/table/sys_user_has_role" > /tmp/t1098_p1.json
+        cat /tmp/t1098_p1.json
+      cleanup_command: |
+        SID=$(python3 -c "import json; print((json.load(open('/tmp/t1098_p1.json')).get('result') or {}).get('sys_id',''))" 2>/dev/null || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_user_has_role/${SID}" || true
+        rm -f /tmp/t1098_p1.json
+
+  - name: "TRR3A7ACE.SNOW.B — ServiceNow Indirect Role Grant via Group Membership"
+    description: |
+      Adds a synthetic user to a synthetic role-bearing group via POST /api/now/table/sys_user_grmember
+      and deletes the membership immediately in cleanup_command.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      target_user_sys_id:
+        description: 32-hex sys_id of synthetic test user.
+        type: string
+        default: 00000000000000000000000000000001
+      group_sys_id:
+        description: 32-hex sys_id of benign synthetic group.
+        type: string
+        default: 00000000000000000000000000000003
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -w "\nHTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"user":"#{target_user_sys_id}","group":"#{group_sys_id}"}' \
+          "#{instance_url}/api/now/table/sys_user_grmember" > /tmp/t1098_p2.json
+        cat /tmp/t1098_p2.json
+      cleanup_command: |
+        SID=$(python3 -c "import json; print((json.load(open('/tmp/t1098_p2.json')).get('result') or {}).get('sys_id',''))" 2>/dev/null || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_user_grmember/${SID}" || true
+        rm -f /tmp/t1098_p2.json
+
+  - name: "TRR3A7ACE.SNOW.C — ServiceNow Role Hierarchy Inheritance Poisoning (sys_user_role_contains)"
+    description: |
+      Links two benign synthetic roles via POST /api/now/table/sys_user_role_contains to emulate
+      indirect privilege escalation via role inheritance, then removes the link.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      parent_role_sys_id:
+        description: 32-hex sys_id of synthetic child-holder role.
+        type: string
+        default: 00000000000000000000000000000004
+      contained_role_sys_id:
+        description: 32-hex sys_id of synthetic contained role.
+        type: string
+        default: 00000000000000000000000000000002
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -w "\nHTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"role":"#{parent_role_sys_id}","contains":"#{contained_role_sys_id}"}' \
+          "#{instance_url}/api/now/table/sys_user_role_contains" > /tmp/t1098_p3.json
+        cat /tmp/t1098_p3.json
+      cleanup_command: |
+        SID=$(python3 -c "import json; print((json.load(open('/tmp/t1098_p3.json')).get('result') or {}).get('sys_id',''))" 2>/dev/null || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_user_role_contains/${SID}" || true
+        rm -f /tmp/t1098_p3.json
+
+  - name: "TRR3A7ACE.SNOW.D — ServiceNow User Delegation Grant (sys_user_delegate)"
+    description: |
+      Creates a reversible synthetic delegation entry in sys_user_delegate and deletes it in cleanup.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      user_sys_id:
+        description: 32-hex sys_id of delegating synthetic user.
+        type: string
+        default: 00000000000000000000000000000001
+      delegate_sys_id:
+        description: 32-hex sys_id of synthetic delegate target user.
+        type: string
+        default: 00000000000000000000000000000005
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -w "\nHTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"user":"#{user_sys_id}","delegate":"#{delegate_sys_id}","starts":"2026-12-16 00:00:00","ends":"2026-12-16 01:00:00","assignments":"true"}' \
+          "#{instance_url}/api/now/table/sys_user_delegate" > /tmp/t1098_p4.json
+        cat /tmp/t1098_p4.json
+      cleanup_command: |
+        SID=$(python3 -c "import json; print((json.load(open('/tmp/t1098_p4.json')).get('result') or {}).get('sys_id',''))" 2>/dev/null || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_user_delegate/${SID}" || true
+        rm -f /tmp/t1098_p4.json
+
+  - name: "TRR3A7ACE.SNOW.E — ServiceNow Batch API Opaque Role Assignment"
+    description: |
+      Wraps a POST /api/now/table/sys_user_has_role sub-request inside POST /api/now/v1/batch
+      and deletes the created assignment immediately.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      target_user_sys_id:
+        description: 32-hex sys_id of synthetic test user.
+        type: string
+        default: 00000000000000000000000000000001
+      role_sys_id:
+        description: 32-hex sys_id of benign synthetic role.
+        type: string
+        default: 00000000000000000000000000000002
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl, python3, and SNOW_ADMIN_API_KEY (now/batch + now/table).
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        B64=$(printf '{"user":"#{target_user_sys_id}","role":"#{role_sys_id}"}' | base64 -w0)
+        curl -sS -w "\nHTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d "{\"batch_request_id\":\"atomic-t1098-p5\",\"rest_requests\":[{\"id\":\"g1\",\"method\":\"POST\",\"url\":\"/api/now/table/sys_user_has_role\",\"headers\":[{\"name\":\"Content-Type\",\"value\":\"application/json\"},{\"name\":\"Accept\",\"value\":\"application/json\"},{\"name\":\"x-sn-apikey\",\"value\":\"${SNOW_ADMIN_API_KEY}\"}],\"body\":\"${B64}\"}]}" \
+          "#{instance_url}/api/now/v1/batch" > /tmp/t1098_p5.json
+        cat /tmp/t1098_p5.json
+      cleanup_command: |
+        SID=$(python3 -c "import base64,json; d=json.load(open('/tmp/t1098_p5.json')); sr=d['serviced_requests'][0]; print(json.loads(base64.b64decode(sr['body']))['result']['sys_id'])" 2>/dev/null || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_user_has_role/${SID}" || true
+        rm -f /tmp/t1098_p5.json
+
+  - name: "TRR3A7ACE.SNOW.F — ServiceNow Direct SOAP Role Assignment"
+    description: |
+      Assigns a benign synthetic role via POST /sys_user_has_role.do?SOAP (insert) and removes it.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      target_user_sys_id:
+        description: 32-hex sys_id of synthetic test user.
+        type: string
+        default: 00000000000000000000000000000001
+      role_sys_id:
+        description: 32-hex sys_id of benign synthetic role.
+        type: string
+        default: 00000000000000000000000000000002
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_ADMIN_COOKIE.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_COOKIE:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_COOKIE before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -w "\nHTTP:%{http_code}\n" -X POST \
+          -H "Cookie: ${SNOW_ADMIN_COOKIE}" -H "Content-Type: text/xml; charset=utf-8" \
+          -H "SOAPAction: http://www.service-now.com/sys_user_has_role/insert" \
+          -d "<soapenv:Envelope xmlns:soapenv=\"http://schemas.xmlsoap.org/soap/envelope/\" xmlns:tbl=\"http://www.service-now.com/sys_user_has_role\"><soapenv:Header/><soapenv:Body><tbl:insert><user>#{target_user_sys_id}</user><role>#{role_sys_id}</role></tbl:insert></soapenv:Body></soapenv:Envelope>" \
+          "#{instance_url}/sys_user_has_role.do?SOAP" > /tmp/t1098_p6.xml
+        cat /tmp/t1098_p6.xml
+      cleanup_command: |
+        SID=$(sed -n 's/.*<sys_id>\([0-9a-f]\{32\}\)<\/sys_id>.*/\1/p' /tmp/t1098_p6.xml | head -n1 || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_user_has_role/${SID}" || true
+        rm -f /tmp/t1098_p6.xml
+
+  - name: "TRR3A7ACE.SNOW.G — ServiceNow Stealth Background Script Role Assignment (setWorkflow false)"
+    description: |
+      Executes a server-side GlideRecord insert and immediate cleanup in sys_user_has_role with
+      setWorkflow(false) and autoSysFields(false) via /sys.scripts.do.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      target_user_sys_id:
+        description: 32-hex sys_id of synthetic test user.
+        type: string
+        default: 00000000000000000000000000000001
+      role_sys_id:
+        description: 32-hex sys_id of benign synthetic role.
+        type: string
+        default: 00000000000000000000000000000002
+    executor:
+      name: manual
+      steps: |
+        1. Log in as admin to #{instance_url}/sys.scripts.do.
+        2. Run on synthetic user/role fixtures:
+             var gr = new GlideRecord('sys_user_has_role');
+             gr.initialize(); gr.user = '#{target_user_sys_id}'; gr.role = '#{role_sys_id}';
+             gr.setWorkflow(false); gr.autoSysFields(false);
+             var sid = gr.insert();
+             var d = new GlideRecord('sys_user_has_role');
+             if (sid && d.get(sid)) { d.setWorkflow(false); d.deleteRecord(); }
+        3. Inspect sys_audit, sys_audit_role, sys_audit_delete, syslog, syslog_transaction, and sys_script_execution_history.
