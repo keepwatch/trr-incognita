@@ -33,7 +33,7 @@ This creates:
 4. Re-runs `tools/trr_lint.py` against the staged `trr0000` folder to verify TIRED Labs structure and `TRR-STYLE-GUIDE.md` rules (80-character wrapping, reference-style links, `-` bullets, sequential numbered lists, lowercase underscore asset names).
 
 ### Human checklist before opening the PR
-- Verify `Contributors` in the Metadata table lists your real name/handle.
+- Verify `Contributors` in the Metadata table lists your real name/handle (run `python3 tools/setup_contributor.py` once to save your local contributor profile in `env/contributor.json`).
 - If the platform code has `"upstream_registered": false` in [`platforms.json`](platforms.json) (for example, `snow` for ServiceNow), include the matching entry in `tired-labs/techniques/platforms.json` or confirm the preferred platform code with TIRED Labs maintainers.
 - Run upstream's own linter in your fork before pushing:
   ```bash

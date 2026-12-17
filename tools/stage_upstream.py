@@ -25,6 +25,10 @@ UPSTREAM = os.path.join(REPO, "upstream")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_ddm import find_chrome, render as render_ddm  # noqa: E402
+from setup_contributor import (  # noqa: E402
+    get_contributor_display,
+    is_placeholder as is_placeholder_contributor,
+)
 
 
 def load_json(path):
@@ -38,7 +42,37 @@ def remap_trr_text(text, trr_id):
     return text
 
 
-def stage_trr(entry, platforms):
+def apply_contributor_if_placeholder(text, contributor=None):
+    """Replace placeholder Contributors cell with configured contributor if needed."""
+    pattern = re.compile(r"^(\|\s*Contributors\s*\|\s*)([^|\r\n]+?)(\s*\|.*)$", re.MULTILINE)
+    m = pattern.search(text)
+    if not m:
+        return text, None
+    current = m.group(2).strip()
+    if not is_placeholder_contributor(current):
+        return text, current
+    resolved = contributor or get_contributor_display()
+    if resolved and not is_placeholder_contributor(resolved):
+        updated = pattern.sub(rf"\g<1>{resolved}\g<3>", text, count=1)
+        return updated, resolved
+    print(
+        f"[WARN] Metadata Contributors is still a placeholder ('{current}'). "
+        f"Run 'python3 tools/setup_contributor.py' or pass --contributor."
+    )
+    return text, current
+
+
+def rewrite_local_art_links(text):
+    """Rewrite local relative atomics/ ref definitions to upstream GitHub URLs."""
+    return re.sub(
+        r"^(\[[^\]]+\]:\s*)(?:\.\./)+atomics/(T\d{4}(?:\.\d{3})?/\S+)$",
+        r"\1https://github.com/redcanaryco/atomic-red-team/blob/master/atomics/\2",
+        text,
+        flags=re.MULTILINE,
+    )
+
+
+def stage_trr(entry, platforms, contributor=None):
     trr_id = entry["id"].upper()
     plat = entry["platform"].lower()
     src_dir = os.path.join(RESEARCH, trr_id.lower(), plat)
@@ -57,6 +91,8 @@ def stage_trr(entry, platforms):
     with open(readme_src, encoding="utf-8") as fh:
         readme_text = fh.read()
     readme_remapped = remap_trr_text(readme_text, trr_id)
+    readme_remapped, _ = apply_contributor_if_placeholder(readme_remapped, contributor=contributor)
+    readme_remapped = rewrite_local_art_links(readme_remapped)
     # Remove any local-only Status row if present
     readme_remapped = re.sub(r"^\|\s*Status\s*\|.*\|\r?\n", "", readme_remapped, flags=re.MULTILINE)
     dst_readme = os.path.join(dst_dir, "README.md")
@@ -189,6 +225,10 @@ def main():
     ap.add_argument("trr_id", help="Local TRR short-GUID ID (e.g., TRR4F8A2C)")
     ap.add_argument("--art-only", action="store_true", help="Stage only Atomic Red Team tests")
     ap.add_argument(
+        "--contributor",
+        help="Override contributor attribution when replacing placeholder Contributors metadata",
+    )
+    ap.add_argument(
         "--keep-guids",
         action="store_true",
         help="Preserve auto_generated_guid entries in staged ART YAML",
@@ -205,7 +245,7 @@ def main():
     for entry in matches:
         print(f"=== Staging {entry['id']} ({entry['platform']}) ===")
         if not args.art_only:
-            stage_trr(entry, platforms)
+            stage_trr(entry, platforms, contributor=args.contributor)
         stage_atomics(entry, keep_guids=args.keep_guids)
 
     print("\nDone. Review files under upstream/ and follow UPSTREAM.md to submit PRs.")

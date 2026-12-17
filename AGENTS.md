@@ -35,10 +35,15 @@ Follow these invariants rather than treating any template as a rigid script:
   - `assembled` — Canonical procedures finalized, DDMs rendered, `README.md` written and passing `tools/trr_lint.py`.
   - `staged` — Upstream bundles generated via `tools/stage_upstream.py` and verified.
 - **Formatting enforcement**: Do not guess at TIRED Labs style rules—run `tools/trr_lint.py` and `tools/art_lint.py`.
+- **Contributor attribution**: Never leave placeholder contributor names (`Research Contributor`, `Contributor Name`) in assembled TRRs or Sigma rules. Read the operator's configured identity via `python3 tools/setup_contributor.py --show` (stored in gitignored `env/contributor.json`); if unset, prompt the operator to run `python3 tools/setup_contributor.py`.
 
 ## Commands
 
 ```bash
+# Configure or inspect local contributor attribution (saved to gitignored env/contributor.json)
+python3 tools/setup_contributor.py
+python3 tools/setup_contributor.py --show
+
 # Generate a fresh 6-hex short-GUID local TRR ID
 python3 tools/trr_lint.py --new-id
 

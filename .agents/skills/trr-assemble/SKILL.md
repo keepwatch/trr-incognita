@@ -44,6 +44,7 @@ Author one Arrows.app JSON file per canonical procedure under `research/trr<6hex
 
 ### 4. Assemble the TRR
 Write `research/trr<6hex>/<platform>/README.md` from `research/templates/TRR-TEMPLATE.md`:
+- Populate `Contributors` in the Metadata table from `python3 tools/setup_contributor.py --show` (if unconfigured, ask the operator to run `python3 tools/setup_contributor.py` rather than leaving a placeholder).
 - Keep prose concise, technical, and **discipline-neutral** (facts and mechanics only—no SIEM queries, thresholds, or playbooks).
 - Follow TIRED Labs structure (`Metadata`, optional `Scope Statement`, `Technique Overview`, `Technical Background`, `Procedures`, `Available Emulation Tests`, `References`).
 - Follow `TRR-STYLE-GUIDE.md` conventions: 80-character wrapped prose, reference-style links (`[text][ref]`), `-` bullets, sequential `1. 2. 3.` lists, lowercase underscore asset filenames.

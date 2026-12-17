@@ -44,6 +44,7 @@ RESEARCH = os.path.join(REPO, "research")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_ddm import check as ddm_png_problem  # noqa: E402
+from setup_contributor import is_placeholder as is_placeholder_contributor  # noqa: E402
 
 REQUIRED_SECTIONS = [
     "## Metadata",
@@ -202,6 +203,12 @@ def lint_report(path, platforms, index=None, skip_ddm_hash=False):
     m = re.search(r"\|\s*ID\s*\|\s*([A-Za-z0-9]+)\s*\|", meta)
     if m and m.group(1) != exp_id:
         errs.append(f"Metadata ID '{m.group(1)}' != folder-derived '{exp_id}'")
+    mc = re.search(r"\|\s*Contributors\s*\|\s*([^|\r\n]*?)\s*\|", meta)
+    if mc and is_placeholder_contributor(mc.group(1)):
+        errs.append(
+            f"Metadata Contributors '{mc.group(1).strip()}' is a placeholder; "
+            f"run 'python3 tools/setup_contributor.py' and update the Contributors row"
+        )
 
     # 3. Procedure IDs well-formed and consistent with folder
     proc_ids = set(PROC_ID_RE.findall(text))

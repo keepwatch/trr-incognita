@@ -36,13 +36,16 @@ flowchart LR
 | [`atomics/`](atomics/) | Atomic Red Team-formatted validation tests by ATT&CK technique ID |
 | [`controls/`](controls/README.md) | Preventive hardening guides, telemetry ingestion docs, Sigma field mappings, and experimental Sigma rules |
 | [`docs/platforms/`](docs/platforms/) | Product-specific architecture and telemetry references (starting with ServiceNow) |
-| [`tools/`](tools/) | Deterministic offline linters (`trr_lint.py`, `art_lint.py`), DDM renderer, and upstream exporter |
+| [`tools/`](tools/) | Deterministic offline linters (`trr_lint.py`, `art_lint.py`), contributor setup (`setup_contributor.py`), DDM renderer, and upstream exporter |
 | [`UPSTREAM.md`](UPSTREAM.md) | Filing rules and checklists for `tired-labs/techniques` and `redcanaryco/atomic-red-team` |
 
 ## Quickstart
 
 ```bash
 pip install -r requirements.txt
+
+# One-time setup: configure your local contributor attribution (saved to gitignored env/contributor.json)
+python3 tools/setup_contributor.py
 
 # Generate a fresh collision-free 6-hex local TRR ID
 python3 tools/trr_lint.py --new-id

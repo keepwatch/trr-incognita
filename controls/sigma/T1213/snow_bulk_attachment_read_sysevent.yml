@@ -9,7 +9,7 @@ description: |
   high-volume attachment harvesting by a single user.
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-13
 tags:
   - attack.collection
@@ -41,7 +41,7 @@ description: |
   attachment.read events and must be baselined separately on syslog_transaction.
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-13
 correlation:
   type: value_count
