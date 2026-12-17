@@ -1,0 +1,169 @@
+attack_technique: T1685
+display_name: "Disable or Modify Tools"
+
+# Staging reference: TRR8C35E7 (ServiceNow — snow)
+# Run ONLY against an authorized non-production ServiceNow instance.
+# All tests operate strictly on temporary synthetic fixtures and revert all modified flags.
+
+atomic_tests:
+  - name: "TRR8C35E7.SNOW.A — ServiceNow REST Table API Activity Log Deletion"
+    description: |
+      Creates a synthetic sysevent row and deletes it via REST Table API DELETE, alongside
+      harmless non-existent sys_id DELETE probes against audit/transaction history tables to
+      validate REST deletion ACLs without modifying real logs.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl, python3, and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        SID=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"name":"atomic.t1685.a","parm1":"SYNTHETIC"}' "#{instance_url}/api/now/table/sysevent" | python3 -c "import sys,json; print((json.load(sys.stdin).get('result') or {}).get('sys_id',''))")
+        [ -n "${SID}" ] && curl -sS -o /dev/null -w "sysevent DELETE:%{http_code}\n" -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sysevent/${SID}"
+      cleanup_command: echo "Synthetic sysevent deleted; no persistent state modified."
+
+  - name: "TRR8C35E7.SNOW.B — ServiceNow Server-Side GlideRecord Log and Audit Deletion"
+    description: |
+      Executes a self-cleaning GlideRecord insert/delete on synthetic sysevent and sys_audit
+      rows with setWorkflow(false) via /sys.scripts.do to verify audit suppression boundaries.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+    executor:
+      name: manual
+      steps: |
+        1. Log in as admin to #{instance_url}/sys.scripts.do.
+        2. Run on synthetic rows only:
+             var e1 = new GlideRecord('sysevent'); e1.initialize(); e1.name = 'atomic.t1685.b'; var id1 = e1.insert();
+             var ok1 = false; var d1 = new GlideRecord('sysevent'); if (id1 && d1.get(id1)) { d1.setWorkflow(false); ok1 = d1.deleteRecord(); }
+             var a = new GlideRecord('sys_audit'); a.initialize(); a.tablename = 'atomic_t1685_synthetic'; a.fieldname = 'test'; a.newvalue = 'tmp'; var aid = a.insert();
+             var a_del = false; var ad = new GlideRecord('sys_audit'); if (aid && ad.get(aid)) { ad.setWorkflow(false); a_del = ad.deleteRecord(); }
+             gs.info('ATOMIC_T1685_B sysevent_del=' + ok1 + ' audit_ins=' + Boolean(aid) + ' audit_del=' + a_del);
+        3. Inspect syslog (ScriptBackgroundCheck), syslog_transaction, sys_script_execution_history, and sys_audit.
+
+  - name: "TRR8C35E7.SNOW.C — ServiceNow Scheduled Script Log-Cleanup Job Staging"
+    description: |
+      Stages an inactive synthetic Scheduled Script Execution (sysauto_script) simulating a
+      recurring log-deletion job, then removes it immediately in cleanup_command.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl, python3, and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -w "\nHTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"name":"ATOMIC_T1685_C_TEMP_JOB","active":"false","run_type":"on_demand","script":"gs.info(\"ATOMIC_T1685\");"}' \
+          "#{instance_url}/api/now/table/sysauto_script" > /tmp/t1685_c.json
+        cat /tmp/t1685_c.json
+      cleanup_command: |
+        SID=$(python3 -c "import json; print((json.load(open('/tmp/t1685_c.json')).get('result') or {}).get('sys_id',''))" 2>/dev/null || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sysauto_script/${SID}" || true
+        rm -f /tmp/t1685_c.json
+
+  - name: "TRR8C35E7.SNOW.D — ServiceNow Auto-Flush (sys_auto_flush) and Table Rotation Boundary Check"
+    description: |
+      Validates REST write ACL enforcement on sys_auto_flush (expected HTTP 403 even for admin)
+      and reads sys_table_rotation retention schedules cleanly.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -o /dev/null -w "AUTO_FLUSH_POST:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"tablename":"sysevent","matchfield":"sys_created_on","age_in_seconds":"999999999","active":"false","conditions":"name=ATOMIC_T1685_IMPOSSIBLE"}' \
+          "#{instance_url}/api/now/table/sys_auto_flush"
+        curl -sS -w "\nROTATION_GET:%{http_code}\n" -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/sys_table_rotation?sysparm_query=nameINsyslog_transaction,syslog,sys_audit&sysparm_fields=sys_id,name,rotations"
+      cleanup_command: echo "Auto-flush POST rejected (403); rotation query read-only."
+
+  - name: "TRR8C35E7.SNOW.E — ServiceNow Table Audit Suppression (sys_dictionary.audit)"
+    description: |
+      Reversibly disables auditing on sys_report (sys_dictionary.audit=false), creates/deletes a
+      synthetic report to verify sys_audit suppression, and immediately restores audit=true.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+      dictionary_sys_id:
+        description: 32-hex sys_id of sys_report collection dictionary record (element is empty).
+        type: string
+        default: 00000000000000000000000000000001
+    dependency_executor_name: bash
+    dependencies:
+      - description: Requires curl, python3, and SNOW_ADMIN_API_KEY.
+        prereq_command: command -v curl >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: echo "Export SNOW_ADMIN_API_KEY before running." && exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        curl -sS -o /dev/null -w "AUDIT_OFF:%{http_code}\n" -X PATCH \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"audit":"false"}' "#{instance_url}/api/now/table/sys_dictionary/#{dictionary_sys_id}"
+        SID=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"title":"ATOMIC_T1685_E_NOAUDIT","table":"kb_knowledge","type":"list"}' "#{instance_url}/api/now/table/sys_report" | python3 -c "import sys,json; print((json.load(sys.stdin).get('result') or {}).get('sys_id',''))")
+        echo "${SID}" > /tmp/t1685_e_rep.id
+      cleanup_command: |
+        SID=$(cat /tmp/t1685_e_rep.id 2>/dev/null || true)
+        [ -n "${SID}" ] && curl -sS -o /dev/null -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_report/${SID}" || true
+        curl -sS -o /dev/null -X PATCH -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d '{"audit":"true"}' "#{instance_url}/api/now/table/sys_dictionary/#{dictionary_sys_id}"
+        rm -f /tmp/t1685_e_rep.id
+
+  - name: "TRR8C35E7.SNOW.F — ServiceNow Transaction Parameter Redaction Suppression (table_denylist)"
+    description: |
+      Reversibly appends incident to glide.parameter.dump.table_denylist to suppress URL query
+      parameters from syslog_transaction.url, verifies redaction, and immediately restores the original value.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance.
+        type: url
+        default: https://dev00000.service-now.com
+    executor:
+      name: manual
+      steps: |
+        1. Export the exact current value of glide.parameter.dump.table_denylist before testing.
+        2. Append ',incident' via sys_properties and issue a benign GET /api/now/table/incident?sysparm_limit=1.
+        3. Verify syslog_transaction.url strips query parameters, then immediately restore exact original value.

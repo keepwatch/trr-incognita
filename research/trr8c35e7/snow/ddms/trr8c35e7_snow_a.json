@@ -1,0 +1,12 @@
+{
+  "style": { "font-family": "sans-serif", "background-color": "#ffffff", "node-color": "#ffffff", "border-width": 4, "border-color": "#000000", "radius": 52, "outside-position": "auto", "caption-font-size": 15, "label-font-size": 13, "label-border-width": 2, "property-font-size": 13, "arrow-width": 4, "arrow-color": "#000000", "type-font-size": 14 },
+  "nodes": [
+    { "id": "n0", "position": { "x": 0, "y": 0 }, "caption": "Authenticate Privileged REST Request", "labels": ["REST API Access Policy"], "properties": { "auth": "x-sn-apikey / OAuth / Cookie", "role": "admin" }, "style": { "border-color": "#0062b1", "node-color": "#ffffff", "outside-position": "top" } },
+    { "id": "n1", "position": { "x": 400, "y": 0 }, "caption": "Delete Activity or Audit Record", "labels": ["syslog_transaction"], "properties": { "type": "rest", "url": "/api/now/table/{log_table}/{sys_id}", "acl": "passes on sysevent (204) & log tables (404)" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } },
+    { "id": "n2", "position": { "x": 820, "y": 0 }, "caption": "Remove Target Telemetry Row", "labels": ["sys_audit"], "properties": { "sysevent_del": "writes DELETED row", "sys_audit": "in table_denylist" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "top" } }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP DELETE", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "ACL allows", "properties": {}, "style": {} }
+  ]
+}

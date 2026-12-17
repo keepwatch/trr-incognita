@@ -1,0 +1,16 @@
+{
+  "trr_id": "TRR8C35E7",
+  "platform": "snow",
+  "external_ids": ["T1685"],
+  "atomic_file": "atomics/T1685/T1685.yaml",
+  "status": "assembled",
+  "tests": [
+    {"candidate_id": "P1", "canonical_procedure": "TRR8C35E7.SNOW.A", "atomic_test_name": "TRR8C35E7.SNOW.A — ServiceNow REST Table API Activity Log Deletion", "executed": true},
+    {"candidate_id": "P2", "canonical_procedure": "TRR8C35E7.SNOW.B", "atomic_test_name": "TRR8C35E7.SNOW.B — ServiceNow Server-Side GlideRecord Log and Audit Deletion", "executed": true},
+    {"candidate_id": "P3", "canonical_procedure": "TRR8C35E7.SNOW.C", "atomic_test_name": "TRR8C35E7.SNOW.C — ServiceNow Scheduled Script Log-Cleanup Job Staging", "executed": true},
+    {"candidate_id": "P4", "canonical_procedure": "TRR8C35E7.SNOW.D", "atomic_test_name": "TRR8C35E7.SNOW.D — ServiceNow Auto-Flush (sys_auto_flush) and Table Rotation Boundary Check", "executed": true},
+    {"candidate_id": "P5", "canonical_procedure": "TRR8C35E7.SNOW.D", "atomic_test_name": "TRR8C35E7.SNOW.D — ServiceNow Auto-Flush (sys_auto_flush) and Table Rotation Boundary Check", "executed": true},
+    {"candidate_id": "P7", "canonical_procedure": "TRR8C35E7.SNOW.E", "atomic_test_name": "TRR8C35E7.SNOW.E — ServiceNow Table Audit Suppression (sys_dictionary.audit)", "executed": true},
+    {"candidate_id": "P8", "canonical_procedure": "TRR8C35E7.SNOW.F", "atomic_test_name": "TRR8C35E7.SNOW.F — ServiceNow Transaction Parameter Redaction Suppression (table_denylist)", "executed": true}
+  ]
+}

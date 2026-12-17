@@ -1,0 +1,38 @@
+title: ServiceNow Background Script Activity Log or Audit Deletion
+id: 7a0b1c82-3e64-4a09-bf73-0d1e2f3a4b04
+status: experimental
+description: |
+  Detects Background Script executions (/sys.scripts.do) recorded in syslog
+  (source=ScriptBackgroundCheck) that invoke deleteRecord() or deleteMultiple()
+  against ServiceNow telemetry, event, or audit tables (TRR8C35E7.SNOW.B).
+  Empirically, GlideRecord('sys_audit').deleteRecord() succeeds without leaving
+  recursive sys_audit_delete entries, making ScriptBackgroundCheck critical.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-17
+tags:
+  - attack.defense_evasion
+  - attack.t1685
+logsource:
+  product: servicenow
+  service: syslog
+detection:
+  selection_source:
+    source: 'ScriptBackgroundCheck'
+  selection_delete:
+    message|contains:
+      - 'deleteRecord'
+      - 'deleteMultiple'
+  selection_log_table:
+    message|contains:
+      - 'sys_audit'
+      - 'syslog_transaction'
+      - 'sysevent'
+      - 'sys_script_execution_history'
+      - 'sys_user_login_history'
+      - 'syslog'
+  condition: selection_source and selection_delete and selection_log_table
+falsepositives:
+  - Emergency admin cleanup of corrupt test data or scheduled event queues
+level: high

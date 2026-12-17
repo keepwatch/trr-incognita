@@ -46,6 +46,28 @@
         "J": ["P11"]
       },
       "atomics": ["atomics/T1213/T1213.yaml"]
+    },
+    {
+      "id": "TRR8C35E7",
+      "title": "Disable or Modify Tools: Clear Activity History and Audit Suppression (ServiceNow)",
+      "platform": "snow",
+      "external_ids": ["T1685"],
+      "tactics": ["Defense Evasion"],
+      "status": "assembled",
+      "candidates": ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"],
+      "procedures": {
+        "A": "REST Table API Activity Log Deletion",
+        "B": "Server-Side Background Script Log and Audit Deletion",
+        "C": "Scheduled Script Log-Cleanup Job Staging",
+        "D": "Table Cleaner and Rotation Retention Tampering Boundary",
+        "E": "Per-Table Field Audit Suppression",
+        "F": "Transaction Parameter Logging Suppression"
+      },
+      "candidate_map": {
+        "A": ["P1"], "B": ["P2"], "C": ["P3"], "D": ["P4", "P5"],
+        "E": ["P7"], "F": ["P8"]
+      },
+      "atomics": ["atomics/T1685/T1685.yaml"]
     }
   ]
 }

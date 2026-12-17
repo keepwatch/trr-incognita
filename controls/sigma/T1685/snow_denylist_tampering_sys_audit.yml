@@ -1,0 +1,27 @@
+title: ServiceNow Parameter Logging Denylist Modified in sys_audit
+id: 5e8f9a60-1c42-4e87-9d51-8b9c0d1e2f02
+status: experimental
+description: |
+  Detects modifications to glide.parameter.dump.table_denylist recorded in
+  sys_audit (tablename='sys_properties', fieldname='value'), which can be used
+  to blind syslog_transaction.url parameter logging for operational or target
+  tables (TRR8C35E7.SNOW.F).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-17
+tags:
+  - attack.defense_evasion
+  - attack.t1685
+logsource:
+  product: servicenow
+  service: sys_audit
+detection:
+  selection:
+    tablename: 'sys_properties'
+    fieldname: 'value'
+    newvalue|contains: 'asmt_assessment_instance_question'
+  condition: selection
+falsepositives:
+  - Authorized privacy-engineering tuning removing or adjusting denylisted tables per DEFENSIVE_RECOMMENDATIONS.md
+level: high

@@ -14,3 +14,4 @@ Technique Research Reports (TRRs) staged in this repository. Local staging IDs u
 | ID | Technique | Platform | External IDs | Status | Procedures / Candidates | Atomics |
 | --- | --- | --- | --- | --- | --- | --- |
 | `TRR013EE1` | [Data from Information Repositories (ServiceNow)](trr013ee1/snow/README.md) | ServiceNow (`snow`) | `T1213` | `assembled` | 10 procedures (`A`–`J`, from `P1`–`P11`) | [`atomics/T1213/T1213.yaml`](../atomics/T1213/T1213.yaml) |
+| `TRR8C35E7` | [Disable or Modify Tools: Clear Activity History and Audit Suppression (ServiceNow)](trr8c35e7/snow/README.md) | ServiceNow (`snow`) | `T1685` | `assembled` | 6 procedures (`A`–`F`, from `P1`–`P8`) | [`atomics/T1685/T1685.yaml`](../atomics/T1685/T1685.yaml) |

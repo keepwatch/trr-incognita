@@ -1,0 +1,40 @@
+title: ServiceNow REST API Activity Log or Audit Record Deletion
+id: 6f9a0b71-2d53-4f98-ae62-9c0d1e2f3a03
+status: experimental
+description: |
+  Detects REST Table API requests targeting core ServiceNow activity, event,
+  and audit tables using item-level URLs (/table/{table}/{sys_id}) with
+  output_length='0' (matching HTTP 204 Delete or HTTP 404 probe) or
+  http_response_code='204' (TRR8C35E7.SNOW.A).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-17
+tags:
+  - attack.defense_evasion
+  - attack.t1685
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_type:
+    type: 'rest'
+  selection_target:
+    url|contains:
+      - '/api/now/table/sysevent/'
+      - '/api/now/table/syslog_transaction/'
+      - '/api/now/table/sys_audit/'
+      - '/api/now/table/sys_audit_role/'
+      - '/api/now/table/sys_audit_delete/'
+      - '/api/now/table/sys_script_execution_history/'
+      - '/api/now/table/sys_user_login_history/'
+  selection_outcome:
+    output_length: '0'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_type and selection_target and selection_outcome and not filter_system
+falsepositives:
+  - Single-record GET lookups by sys_id that return HTTP 404 (not found); correlate HTTP method via proxy/LES where available
+level: high

@@ -1,0 +1,14 @@
+{
+  "style": { "font-family": "sans-serif", "background-color": "#ffffff", "node-color": "#ffffff", "border-width": 4, "border-color": "#000000", "radius": 52, "outside-position": "auto", "caption-font-size": 15, "label-font-size": 13, "label-border-width": 2, "property-font-size": 13, "arrow-width": 4, "arrow-color": "#000000", "type-font-size": 14 },
+  "nodes": [
+    { "id": "n0", "position": { "x": 0, "y": 0 }, "caption": "Authenticate Admin REST Request", "labels": ["REST API Access Policy"], "properties": { "auth": "x-sn-apikey / OAuth / Cookie", "role": "admin" }, "style": { "border-color": "#0062b1", "node-color": "#ffffff", "outside-position": "top" } },
+    { "id": "n1", "position": { "x": 400, "y": 0 }, "caption": "Disable Table Audit Flag", "labels": ["syslog_transaction"], "properties": { "type": "rest", "url": "/api/now/table/sys_dictionary/{sys_id}", "payload": "audit: false" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } },
+    { "id": "n2", "position": { "x": 820, "y": 0 }, "caption": "Audit Flag Mutation and Flush Cache", "labels": ["sys_audit", "syslog"], "properties": { "sys_audit": "sys_dictionary.audit 1 -> 0", "syslog": "SysCacheRealFormFlush" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "top" } },
+    { "id": "n3", "position": { "x": 1220, "y": 0 }, "caption": "Suppress Future Field Audit Writes", "labels": ["Partial Gap"], "properties": { "inserts": "field changes unlogged in sys_audit", "deletes": "DELETED + sys_audit_delete still written" }, "style": { "border-color": "#9f9f9f", "node-color": "#f5f5f5", "outside-position": "bottom" } }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP PATCH", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "update dict", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "subsequent writes", "properties": {}, "style": {} }
+  ]
+}

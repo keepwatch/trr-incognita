@@ -1,0 +1,33 @@
+title: ServiceNow Auto-Flush Retention or Scheduled Script Modification via REST
+id: 8b1c2d93-4f75-4b10-8084-1e2f3a4b5c05
+status: experimental
+description: |
+  Detects REST Table API access to Table Cleaner retention rules
+  (sys_auto_flush), Table Rotation schedules (sys_table_rotation), or Scheduled
+  Script Executions (sysauto_script) outside normal system maintenance
+  (TRR8C35E7.SNOW.C/D).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-17
+tags:
+  - attack.defense_evasion
+  - attack.t1685
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection:
+    type: 'rest'
+    url|contains:
+      - '/api/now/table/sys_auto_flush'
+      - '/api/now/table/sys_table_rotation'
+      - '/api/now/table/sysauto_script'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Authorized DevOps/platform engineering automation deploying scheduled jobs
+level: medium

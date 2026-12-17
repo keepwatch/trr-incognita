@@ -1,0 +1,28 @@
+title: ServiceNow Table Auditing Disabled in Dictionary (T1685.002)
+id: 4d7e8f59-0b31-4d76-8c40-7a8b9c0d1e01
+status: experimental
+description: |
+  Detects disabling of field-level auditing on any ServiceNow table by setting
+  sys_dictionary.audit from 1 to 0, as recorded directly in sys_audit
+  (TRR8C35E7.SNOW.E).
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-17
+tags:
+  - attack.defense_evasion
+  - attack.t1685
+  - attack.t1685.002
+logsource:
+  product: servicenow
+  service: sys_audit
+detection:
+  selection:
+    tablename: 'sys_dictionary'
+    fieldname: 'audit'
+    oldvalue: '1'
+    newvalue: '0'
+  condition: selection
+falsepositives:
+  - Approved ServiceNow change-management updates disabling audit on noisy staging tables
+level: high

@@ -1,0 +1,12 @@
+{
+  "style": { "font-family": "sans-serif", "background-color": "#ffffff", "node-color": "#ffffff", "border-width": 4, "border-color": "#000000", "radius": 52, "outside-position": "auto", "caption-font-size": 15, "label-font-size": 13, "label-border-width": 2, "property-font-size": 13, "arrow-width": 4, "arrow-color": "#000000", "type-font-size": 14 },
+  "nodes": [
+    { "id": "n0", "position": { "x": 0, "y": 0 }, "caption": "Authenticate Privileged REST Request", "labels": ["REST API Access Policy"], "properties": { "auth": "x-sn-apikey / OAuth / Cookie", "role": "admin" }, "style": { "border-color": "#0062b1", "node-color": "#ffffff", "outside-position": "top" } },
+    { "id": "n1", "position": { "x": 400, "y": 0 }, "caption": "Stage Scheduled Cleanup Script", "labels": ["syslog_transaction"], "properties": { "type": "rest", "url": "/api/now/table/sysauto_script?", "status": "201" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "bottom" } },
+    { "id": "n2", "position": { "x": 820, "y": 0 }, "caption": "Persist Scheduled Cleanup Record", "labels": ["sys_audit", "sysevent"], "properties": { "tablename": "sysauto_script", "delete": "writes DELETED row" }, "style": { "border-color": "#0062b1", "node-color": "#fff2a8", "outside-position": "top" } }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP POST", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "ACL allows", "properties": {}, "style": {} }
+  ]
+}
