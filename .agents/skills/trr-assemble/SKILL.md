@@ -51,14 +51,15 @@ Write `research/trr<6hex>/<platform>/README.md` from `research/templates/TRR-TEM
 - Link every canonical procedure in `## Available Emulation Tests` to its paired ART test(s).
 
 ### 5. Lint, Index & Stage Upstream
-1. Update `research/index.json` (`"status": "assembled"`, canonical `procedures`, `candidate_map`) and `research/README.md`.
+1. Update `research/index.json` (`"status": "assembled"`, canonical `procedures`, `candidate_map`, and optional `upstream` metadata) and `research/README.md`.
 2. Run all offline validators until zero errors remain:
    ```bash
    python3 tools/trr_lint.py
    python3 tools/art_lint.py
    ```
-3. When ready to prepare upstream pull requests, run:
+3. Leave the completed TRR on its feature branch (pending human review) until the operator confirms and merges it into `main`. Keep `atomics/<ATT&CK-ID>/` in this repo as an ART-compatible emulation directory.
+4. Once confirmed on `main` (or with `--working-tree` for a local preview), cut an isolated `tired-labs/techniques` snapshot:
    ```bash
    python3 tools/stage_upstream.py TRR<6HEX>
    ```
-   Review the staged output under `upstream/` and hand off to the human operator per `UPSTREAM.md`.
+   Review the per-TRR snapshot under `upstream/<trr_id>/` and hand off to the human operator per `UPSTREAM.md`.

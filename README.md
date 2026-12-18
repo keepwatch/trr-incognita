@@ -21,10 +21,18 @@ flowchart LR
         X --> F["Telemetry Analysis"]
         F --> G["Merge Overlapping Paths\n(TRRNNNN.PLAT.A/B/C)"]
         G --> H["Build & Render DDMs"]
-        H --> I["Assemble TRR & Lint"]
-        I --> J["Stage Upstream PRs\n(tired-labs + ART)"]
+        H --> I["Assemble TRR & Lint\n(Branch = Pending Review)"]
+        I --> J["Human Review -> Merge to main\n(Confirmed Library + Local ART)"]
+        J --> K["Stage Upstream Snapshot\n(tired-labs/techniques)"]
     end
 ```
+
+## Review & Publication Model
+
+- **Feature branches** hold work in progress and assembled TRRs **pending human review**.
+- **`main`** holds **confirmed, human-approved TRRs** alongside an Atomic Red Team-compatible [`atomics/`](atomics/) directory ready for ART execution tooling (no upstream ART push required).
+- **`tools/trr_status.py`** shows confirmed TRRs on `main` (with `tired-labs/techniques` PR/merge tracking from `research/index.json`) alongside every unmerged branch awaiting review.
+- **`tools/stage_upstream.py`** cuts an isolated `tired-labs/techniques` snapshot for a single TRR directly from `main` into `upstream/<trr_id>/`.
 
 ## Repository Layout
 
@@ -32,12 +40,12 @@ flowchart LR
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Tool-agnostic agent guide, analytical invariants, and commands |
 | [`.agents/skills/`](.agents/skills/) | Portable Stage 1 (`trr-hypothesize`) and Stage 2 (`trr-assemble`) skills |
-| [`research/`](research/README.md) | TRR staging folders (`trr<6hex>/<platform>/`), worklogs, templates, and `index.json` |
-| [`atomics/`](atomics/) | Atomic Red Team-formatted validation tests by ATT&CK technique ID |
+| [`research/`](research/README.md) | TRR folders (`trr<6hex>/<platform>/`), worklogs, templates, and `index.json` |
+| [`atomics/`](atomics/) | Atomic Red Team-compatible validation tests hosted locally by ATT&CK technique ID |
 | [`controls/`](controls/README.md) | Preventive hardening guides, telemetry ingestion docs, Sigma field mappings, and experimental Sigma rules |
 | [`docs/platforms/`](docs/platforms/) | Product-specific architecture and telemetry references (starting with ServiceNow) |
-| [`tools/`](tools/) | Deterministic offline linters (`trr_lint.py`, `art_lint.py`), contributor setup (`setup_contributor.py`), DDM renderer, and upstream exporter |
-| [`UPSTREAM.md`](UPSTREAM.md) | Filing rules and checklists for `tired-labs/techniques` and `redcanaryco/atomic-red-team` |
+| [`tools/`](tools/) | Deterministic offline linters (`trr_lint.py`, `art_lint.py`), contributor setup (`setup_contributor.py`), review tracker (`trr_status.py`), DDM renderer, and `main`-snapshot upstream stager |
+| [`UPSTREAM.md`](UPSTREAM.md) | Snapshot staging and PR checklist for `tired-labs/techniques` |
 
 ## Quickstart
 
@@ -46,6 +54,9 @@ pip install -r requirements.txt
 
 # One-time setup: configure your local contributor attribution (saved to gitignored env/contributor.json)
 python3 tools/setup_contributor.py
+
+# View confirmed TRRs on main (with upstream status) and branches pending human review
+python3 tools/trr_status.py --fetch
 
 # Generate a fresh collision-free 6-hex local TRR ID
 python3 tools/trr_lint.py --new-id
@@ -59,7 +70,7 @@ python3 tools/art_lint.py
 # Render Arrows.app JSON DDMs to PNG (stamps sha256 into PNG metadata)
 python3 tools/render_ddm.py research/trr013ee1/snow/ddms/*.json
 
-# Stage clean upstream bundles in upstream/ for PR filing (remaps TRR<6HEX> -> TRR0000)
+# Stage an isolated tired-labs/techniques snapshot directly from main into upstream/<trr_id>/
 python3 tools/stage_upstream.py TRR013EE1
 ```
 

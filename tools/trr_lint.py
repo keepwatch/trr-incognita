@@ -56,9 +56,11 @@ REQUIRED_SECTIONS = [
 ]
 META_ROWS = ["ID", "External IDs", "Tactics", "Platforms", "Contributors"]
 VALID_STATUSES = {"hypothesized", "tested", "assembled", "staged"}
+VALID_UPSTREAM_STATUSES = {"not_submitted", "draft_pr", "pr_open", "merged"}
 
 DDM_PNG_RE = re.compile(r"!\[[^\]]*\]\(\s*(ddms/[^)\s]+\.png)\s*\)")
 TRR_ID_RE = re.compile(r"^TRR(?:\d{4}|[0-9A-F]{6})$")
+UPSTREAM_ID_RE = re.compile(r"^TRR(?!0000$)\d{4}$")
 PROC_ID_RE = re.compile(r"\bTRR(?:\d{4}|[0-9A-F]{6})\.[A-Z0-9]{2,6}\.[A-Z]\b")
 FENCE_RE = re.compile(r"^\s*```")
 REF_DEF_RE = re.compile(r"^\s*\[[^\]]+\]:\s*\S+")
@@ -344,6 +346,33 @@ def lint_index(platforms):
                 if not os.path.exists(os.path.join(folder, req)):
                     errs.append(
                         f"index.json[{i}]: hypothesized entry missing {tid.lower()}/{plat}/{req}"
+                    )
+
+        upstream = entry.get("upstream")
+        if upstream is not None:
+            if not isinstance(upstream, dict):
+                errs.append(f"index.json[{i}]: 'upstream' must be a JSON object")
+            else:
+                up_status = upstream.get("status", "not_submitted")
+                if up_status not in VALID_UPSTREAM_STATUSES:
+                    errs.append(
+                        f"index.json[{i}]: invalid upstream.status '{up_status}' "
+                        f"(expected one of {sorted(VALID_UPSTREAM_STATUSES)})"
+                    )
+                pr_url = upstream.get("pr_url")
+                if pr_url is not None and (
+                    not isinstance(pr_url, str) or not pr_url.startswith("https://")
+                ):
+                    errs.append(
+                        f"index.json[{i}]: upstream.pr_url must be null or an https:// URL"
+                    )
+                assigned_id = upstream.get("assigned_id")
+                if assigned_id is not None and (
+                    not isinstance(assigned_id, str) or not UPSTREAM_ID_RE.match(assigned_id)
+                ):
+                    errs.append(
+                        f"index.json[{i}]: upstream.assigned_id '{assigned_id}' "
+                        f"must be null or an assigned TRR#### ID (not TRR0000)"
                     )
 
     return trrs, errs

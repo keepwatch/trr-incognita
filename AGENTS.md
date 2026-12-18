@@ -33,7 +33,11 @@ Follow these invariants rather than treating any template as a rigid script:
   - `hypothesized` — Stage 1 complete (worklog + ART tests ready for execution; `README.md` and `ddms/` not yet assembled).
   - `tested` — Telemetry collected in `telemetry/` and analyzed in `worklog/telemetry-analysis.md`.
   - `assembled` — Canonical procedures finalized, DDMs rendered, `README.md` written and passing `tools/trr_lint.py`.
-  - `staged` — Upstream bundles generated via `tools/stage_upstream.py` and verified.
+  - `staged` — Isolated `tired-labs/techniques` snapshot generated via `tools/stage_upstream.py` and verified.
+- **Human review & upstream tracking**:
+  - Unmerged feature branches represent TRRs **pending human review**; merging to `main` marks a TRR **confirmed / approved**. Inspect both via `python3 tools/trr_status.py`.
+  - Each TRR entry in `research/index.json` may record an optional `upstream` object (`status`: `not_submitted` | `draft_pr` | `pr_open` | `merged`, `pr_url`, `assigned_id`) tracking publication in `tired-labs/techniques`.
+  - `atomics/` remains hosted in this repo as an ART-compatible directory (no upstream push to `redcanaryco/atomic-red-team`).
 - **Formatting enforcement**: Do not guess at TIRED Labs style rules—run `tools/trr_lint.py` and `tools/art_lint.py`.
 - **Contributor attribution**: Never leave placeholder contributor names (`Research Contributor`, `Contributor Name`) in assembled TRRs or Sigma rules. Read the operator's configured identity via `python3 tools/setup_contributor.py --show` (stored in gitignored `env/contributor.json`); if unset, prompt the operator to run `python3 tools/setup_contributor.py`.
 
@@ -43,6 +47,9 @@ Follow these invariants rather than treating any template as a rigid script:
 # Configure or inspect local contributor attribution (saved to gitignored env/contributor.json)
 python3 tools/setup_contributor.py
 python3 tools/setup_contributor.py --show
+
+# View confirmed TRRs on main (with upstream status) and branches pending human review
+python3 tools/trr_status.py --fetch
 
 # Generate a fresh 6-hex short-GUID local TRR ID
 python3 tools/trr_lint.py --new-id
@@ -57,7 +64,7 @@ python3 tools/art_lint.py
 python3 tools/render_ddm.py research/trr<6hex>/<platform>/ddms/*.json
 python3 tools/render_ddm.py --check research/trr<6hex>/<platform>/ddms/*.json
 
-# Stage upstream PR bundles (tired-labs/techniques + redcanaryco/atomic-red-team)
+# Stage an isolated tired-labs/techniques snapshot directly from main into upstream/<trr_id>/
 python3 tools/stage_upstream.py TRR013EE1
 ```
 
