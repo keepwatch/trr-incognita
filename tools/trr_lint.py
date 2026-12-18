@@ -44,6 +44,7 @@ RESEARCH = os.path.join(REPO, "research")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_ddm import check as ddm_png_problem  # noqa: E402
+from setup_contributor import is_placeholder as is_placeholder_contributor  # noqa: E402
 
 REQUIRED_SECTIONS = [
     "## Metadata",
@@ -55,9 +56,11 @@ REQUIRED_SECTIONS = [
 ]
 META_ROWS = ["ID", "External IDs", "Tactics", "Platforms", "Contributors"]
 VALID_STATUSES = {"hypothesized", "tested", "assembled", "staged"}
+VALID_UPSTREAM_STATUSES = {"not_submitted", "draft_pr", "pr_open", "merged"}
 
 DDM_PNG_RE = re.compile(r"!\[[^\]]*\]\(\s*(ddms/[^)\s]+\.png)\s*\)")
 TRR_ID_RE = re.compile(r"^TRR(?:\d{4}|[0-9A-F]{6})$")
+UPSTREAM_ID_RE = re.compile(r"^TRR(?!0000$)\d{4}$")
 PROC_ID_RE = re.compile(r"\bTRR(?:\d{4}|[0-9A-F]{6})\.[A-Z0-9]{2,6}\.[A-Z]\b")
 FENCE_RE = re.compile(r"^\s*```")
 REF_DEF_RE = re.compile(r"^\s*\[[^\]]+\]:\s*\S+")
@@ -202,6 +205,12 @@ def lint_report(path, platforms, index=None, skip_ddm_hash=False):
     m = re.search(r"\|\s*ID\s*\|\s*([A-Za-z0-9]+)\s*\|", meta)
     if m and m.group(1) != exp_id:
         errs.append(f"Metadata ID '{m.group(1)}' != folder-derived '{exp_id}'")
+    mc = re.search(r"\|\s*Contributors\s*\|\s*([^|\r\n]*?)\s*\|", meta)
+    if mc and is_placeholder_contributor(mc.group(1)):
+        errs.append(
+            f"Metadata Contributors '{mc.group(1).strip()}' is a placeholder; "
+            f"run 'python3 tools/setup_contributor.py' and update the Contributors row"
+        )
 
     # 3. Procedure IDs well-formed and consistent with folder
     proc_ids = set(PROC_ID_RE.findall(text))
@@ -337,6 +346,33 @@ def lint_index(platforms):
                 if not os.path.exists(os.path.join(folder, req)):
                     errs.append(
                         f"index.json[{i}]: hypothesized entry missing {tid.lower()}/{plat}/{req}"
+                    )
+
+        upstream = entry.get("upstream")
+        if upstream is not None:
+            if not isinstance(upstream, dict):
+                errs.append(f"index.json[{i}]: 'upstream' must be a JSON object")
+            else:
+                up_status = upstream.get("status", "not_submitted")
+                if up_status not in VALID_UPSTREAM_STATUSES:
+                    errs.append(
+                        f"index.json[{i}]: invalid upstream.status '{up_status}' "
+                        f"(expected one of {sorted(VALID_UPSTREAM_STATUSES)})"
+                    )
+                pr_url = upstream.get("pr_url")
+                if pr_url is not None and (
+                    not isinstance(pr_url, str) or not pr_url.startswith("https://")
+                ):
+                    errs.append(
+                        f"index.json[{i}]: upstream.pr_url must be null or an https:// URL"
+                    )
+                assigned_id = upstream.get("assigned_id")
+                if assigned_id is not None and (
+                    not isinstance(assigned_id, str) or not UPSTREAM_ID_RE.match(assigned_id)
+                ):
+                    errs.append(
+                        f"index.json[{i}]: upstream.assigned_id '{assigned_id}' "
+                        f"must be null or an assigned TRR#### ID (not TRR0000)"
                     )
 
     return trrs, errs

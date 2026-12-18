@@ -8,7 +8,7 @@
 | External IDs | [T1213] |
 | Tactics | Collection |
 | Platforms | ServiceNow |
-| Contributors | Research Contributor |
+| Contributors | Jordan Anderson (@keepwatch) |
 
 ### Scope Statement
 

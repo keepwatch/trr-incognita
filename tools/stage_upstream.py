@@ -1,35 +1,112 @@
 #!/usr/bin/env python3
 """
-Upstream Stager — exports clean PR-ready bundles for tired-labs/techniques and
-redcanaryco/atomic-red-team from a local TRR staging folder.
+Upstream Stager — exports an isolated, PR-ready tired-labs/techniques snapshot
+for a single confirmed TRR.
+
+By default, snapshots are extracted directly from the `main` branch (via
+`git archive`) into a per-TRR namespace under `upstream/<trr_id>/` so staging
+one TRR never pulls in uncommitted work, unmerged branches, or other TRRs.
+Atomic Red Team tests remain in this repository's ART-compatible `atomics/`
+directory, and local relative `atomics/` links in staged TRRs are rewritten to
+point to this repository's `main` branch.
 
 Usage:
-    python3 tools/stage_upstream.py TRR<6HEX>
-    python3 tools/stage_upstream.py TRR<6HEX> --art-only
-    python3 tools/stage_upstream.py TRR<6HEX> --keep-guids
+    # Stage TRR013EE1 from committed `main` (default)
+    python3 tools/stage_upstream.py TRR013EE1
+
+    # Stage from a specific git ref (e.g., origin/main or a commit SHA)
+    python3 tools/stage_upstream.py TRR013EE1 --ref origin/main
+
+    # Preview staging from the current working tree (e.g., before merging to main)
+    python3 tools/stage_upstream.py TRR013EE1 --working-tree
 """
 
 import argparse
-import glob
+from datetime import datetime, timezone
+import io
 import json
 import os
 import re
 import shutil
 import subprocess
 import sys
+import tarfile
+import tempfile
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESEARCH = os.path.join(REPO, "research")
-ATOMICS = os.path.join(REPO, "atomics")
 UPSTREAM = os.path.join(REPO, "upstream")
+DEFAULT_REPO_URL = "https://github.com/keepwatch/trr-incognita"
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_ddm import find_chrome, render as render_ddm  # noqa: E402
+from setup_contributor import (  # noqa: E402
+    get_contributor_display,
+    is_placeholder as is_placeholder_contributor,
+)
 
 
 def load_json(path):
     with open(path, encoding="utf-8") as fh:
         return json.load(fh)
+
+
+def run_git(args, check=True, text=True):
+    return subprocess.run(
+        ["git", *args],
+        cwd=REPO,
+        capture_output=True,
+        text=text,
+        check=check,
+    )
+
+
+def resolve_git_commit(ref):
+    res = run_git(["rev-parse", "--verify", f"{ref}^{{commit}}"], check=False)
+    if res.returncode != 0:
+        sys.exit(f"stage_upstream: git ref '{ref}' not found: {res.stderr.strip()}")
+    return res.stdout.strip()
+
+
+def read_git_json(ref, rel_path):
+    res = run_git(["show", f"{ref}:{rel_path}"], check=False)
+    if res.returncode != 0:
+        sys.exit(
+            f"stage_upstream: unable to read '{rel_path}' from ref '{ref}': {res.stderr.strip()}"
+        )
+    return json.loads(res.stdout)
+
+
+def detect_repo_url():
+    """Normalize git origin remote URL to https://github.com/<owner>/<repo>."""
+    res = run_git(["remote", "get-url", "origin"], check=False)
+    if res.returncode != 0:
+        return DEFAULT_REPO_URL
+    raw = res.stdout.strip()
+    m_ssh = re.match(r"^git@([^:]+):(.+?)(?:\.git)?$", raw)
+    if m_ssh:
+        return f"https://{m_ssh.group(1)}/{m_ssh.group(2)}"
+    m_http = re.match(r"^(https?://[^/]+/.+?)(?:\.git)?/?$", raw)
+    if m_http:
+        return m_http.group(1)
+    return DEFAULT_REPO_URL
+
+
+def extract_trr_from_ref(ref, trr_id, plat, tmp_root):
+    """Extract only research/<trr_id>/<plat> from a committed git ref."""
+    rel_subpath = f"research/{trr_id.lower()}/{plat}"
+    res = run_git(["archive", "--format=tar", ref, "--", rel_subpath], check=False, text=False)
+    if res.returncode != 0:
+        err = res.stderr.decode("utf-8", errors="replace").strip()
+        sys.exit(
+            f"stage_upstream: failed to extract '{rel_subpath}' from ref '{ref}': {err}"
+        )
+    with tarfile.open(fileobj=io.BytesIO(res.stdout), mode="r:") as tf:
+        try:
+            tf.extractall(tmp_root, filter="data")
+        except TypeError:
+            tf.extractall(tmp_root)
+    return os.path.join(tmp_root, "research", trr_id.lower(), plat)
 
 
 def remap_trr_text(text, trr_id):
@@ -38,17 +115,60 @@ def remap_trr_text(text, trr_id):
     return text
 
 
-def stage_trr(entry, platforms):
+def apply_contributor_if_placeholder(text, contributor=None):
+    """Replace placeholder Contributors cell with configured contributor if needed."""
+    pattern = re.compile(r"^(\|\s*Contributors\s*\|\s*)([^|\r\n]+?)(\s*\|.*)$", re.MULTILINE)
+    m = pattern.search(text)
+    if not m:
+        return text, None
+    current = m.group(2).strip()
+    if not is_placeholder_contributor(current):
+        return text, current
+    resolved = contributor or get_contributor_display()
+    if resolved and not is_placeholder_contributor(resolved):
+        updated = pattern.sub(rf"\g<1>{resolved}\g<3>", text, count=1)
+        return updated, resolved
+    print(
+        f"[WARN] Metadata Contributors is still a placeholder ('{current}'). "
+        f"Run 'python3 tools/setup_contributor.py' or pass --contributor."
+    )
+    return text, current
+
+
+def rewrite_local_art_links(text, repo_url, emulation_ref="main"):
+    """Rewrite local relative atomics/ ref definitions to this repo's GitHub URLs."""
+    base = repo_url.rstrip("/")
+    return re.sub(
+        r"^(\[[^\]]+\]:\s*)(?:\.\./)+atomics/(T\d{4}(?:\.\d{3})?/\S+)$",
+        rf"\1{base}/blob/{emulation_ref}/atomics/\2",
+        text,
+        flags=re.MULTILINE,
+    )
+
+
+def stage_trr(
+    entry,
+    platforms,
+    source_dir,
+    source_ref,
+    source_commit,
+    repo_url,
+    emulation_ref="main",
+    contributor=None,
+):
     trr_id = entry["id"].upper()
     plat = entry["platform"].lower()
-    src_dir = os.path.join(RESEARCH, trr_id.lower(), plat)
-    readme_src = os.path.join(src_dir, "README.md")
+    readme_src = os.path.join(source_dir, "README.md")
 
     if not os.path.exists(readme_src):
-        print(f"[SKIP] TRR staging skipped: {os.path.relpath(readme_src, REPO)} does not exist yet (Stage 1).")
-        return None
+        print(
+            f"[SKIP] TRR staging skipped: research/{trr_id.lower()}/{plat}/README.md "
+            f"does not exist in {source_ref} (Stage 1)."
+        )
+        return None, True
 
-    dst_dir = os.path.join(UPSTREAM, "tired-labs", "reports", "trr0000", plat)
+    bundle_root = os.path.join(UPSTREAM, trr_id.lower())
+    dst_dir = os.path.join(bundle_root, "tired-labs", "reports", "trr0000", plat)
     if os.path.exists(dst_dir):
         shutil.rmtree(dst_dir)
     os.makedirs(dst_dir, exist_ok=True)
@@ -57,6 +177,10 @@ def stage_trr(entry, platforms):
     with open(readme_src, encoding="utf-8") as fh:
         readme_text = fh.read()
     readme_remapped = remap_trr_text(readme_text, trr_id)
+    readme_remapped, _ = apply_contributor_if_placeholder(readme_remapped, contributor=contributor)
+    readme_remapped = rewrite_local_art_links(
+        readme_remapped, repo_url=repo_url, emulation_ref=emulation_ref
+    )
     # Remove any local-only Status row if present
     readme_remapped = re.sub(r"^\|\s*Status\s*\|.*\|\r?\n", "", readme_remapped, flags=re.MULTILINE)
     dst_readme = os.path.join(dst_dir, "README.md")
@@ -64,7 +188,7 @@ def stage_trr(entry, platforms):
         fh.write(readme_remapped)
 
     # Copy & remap ddms/
-    src_ddms = os.path.join(src_dir, "ddms")
+    src_ddms = os.path.join(source_dir, "ddms")
     remapped_jsons = []
     if os.path.isdir(src_ddms):
         dst_ddms = os.path.join(dst_dir, "ddms")
@@ -85,7 +209,7 @@ def stage_trr(entry, platforms):
                 shutil.copy2(src_f, dst_f)
 
     # Copy images/ if present
-    src_imgs = os.path.join(src_dir, "images")
+    src_imgs = os.path.join(source_dir, "images")
     if os.path.isdir(src_imgs):
         dst_imgs = os.path.join(dst_dir, "images")
         shutil.copytree(src_imgs, dst_imgs)
@@ -107,109 +231,130 @@ def stage_trr(entry, platforms):
             f"propose adding it to tired-labs/techniques/platforms.json in your PR."
         )
 
+    # Record snapshot provenance beside the staged bundle
+    snapshot_meta = {
+        "trr_id": trr_id,
+        "platform": plat,
+        "title": entry.get("title", ""),
+        "source_ref": source_ref,
+        "source_commit": source_commit,
+        "staged_at_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "upstream_repo": "tired-labs/techniques",
+        "emulation_repo_url": repo_url.rstrip("/"),
+        "emulation_ref": emulation_ref,
+        "staged_path": os.path.relpath(dst_dir, REPO),
+    }
+    snapshot_path = os.path.join(bundle_root, "snapshot.json")
+    with open(snapshot_path, "w", encoding="utf-8", newline="\n") as fh:
+        json.dump(snapshot_meta, fh, indent=2)
+        fh.write("\n")
+
     # Lint staged TRR
     lint_cmd = [sys.executable, os.path.join(REPO, "tools", "trr_lint.py"), dst_readme, "--no-index"]
     if not chrome:
         lint_cmd.append("--skip-ddm-hash")
     res = subprocess.run(lint_cmd, capture_output=True, text=True)
-    if res.returncode != 0:
-        print(f"[WARN] Staged TRR lint reported issues:\n{res.stdout}{res.stderr}")
+    ok = res.returncode == 0
+    if not ok:
+        print(f"[FAIL] Staged TRR lint reported issues:\n{res.stdout}{res.stderr}")
     else:
         print(f"[OK]   Staged TRR lint passed: {os.path.relpath(dst_dir, REPO)}")
 
-    return dst_dir
-
-
-def scrub_art_yaml(text, trr_id, keep_guids=False):
-    out_lines = []
-    # Matches local prefixes like "P1 — ", "P7a — ", "TRR4F8A2C.SNOW.A — ", "TRR9001.SNOW.A — "
-    prefix_re = re.compile(
-        r'^(\s*-\s*name:\s*["\']?)(?:TRR(?:\d{4}|[0-9A-F]{6})\.[A-Z0-9]{2,6}\.[A-Z]|P\d+[a-z]?)\s*[—-]\s*'
-    )
-    guid_re = re.compile(r"^\s*auto_generated_guid:\s*.*$")
-    staging_comment_re = re.compile(r"^\s*#\s*Staging reference:.*$", re.IGNORECASE)
-
-    for line in text.splitlines():
-        if staging_comment_re.match(line):
-            continue
-        if not keep_guids and guid_re.match(line):
-            continue
-        line = prefix_re.sub(r"\1", line)
-        line = line.replace(trr_id.upper(), "TRR0000").replace(trr_id.lower(), "trr0000")
-        out_lines.append(line)
-
-    return "\n".join(out_lines) + "\n"
-
-
-def stage_atomics(entry, keep_guids=False):
-    trr_id = entry["id"].upper()
-    ext_ids = entry.get("external_ids") or []
-    staged = []
-
-    for tid in ext_ids:
-        src_dir = os.path.join(ATOMICS, tid)
-        src_yaml = os.path.join(src_dir, f"{tid}.yaml")
-        if not os.path.exists(src_yaml):
-            print(f"[WARN] Atomic YAML not found for {tid}: {os.path.relpath(src_yaml, REPO)}")
-            continue
-
-        dst_dir = os.path.join(UPSTREAM, "atomic-red-team", "atomics", tid)
-        if os.path.exists(dst_dir):
-            shutil.rmtree(dst_dir)
-        os.makedirs(dst_dir, exist_ok=True)
-
-        with open(src_yaml, encoding="utf-8") as fh:
-            raw = fh.read()
-        cleaned = scrub_art_yaml(raw, trr_id, keep_guids=keep_guids)
-        dst_yaml = os.path.join(dst_dir, f"{tid}.yaml")
-        with open(dst_yaml, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(cleaned)
-
-        src_scripts = os.path.join(src_dir, "src")
-        if os.path.isdir(src_scripts):
-            shutil.copytree(src_scripts, os.path.join(dst_dir, "src"))
-
-        res = subprocess.run(
-            [sys.executable, os.path.join(REPO, "tools", "art_lint.py"), dst_yaml],
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0:
-            print(f"[WARN] Staged ART lint reported issues for {tid}:\n{res.stdout}{res.stderr}")
-        else:
-            print(f"[OK]   Staged ART bundle passed lint: {os.path.relpath(dst_dir, REPO)}")
-
-        staged.append(dst_dir)
-
-    return staged
+    return dst_dir, ok
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Stage upstream PR bundles for a TRR.")
-    ap.add_argument("trr_id", help="Local TRR short-GUID ID (e.g., TRR4F8A2C)")
-    ap.add_argument("--art-only", action="store_true", help="Stage only Atomic Red Team tests")
-    ap.add_argument(
-        "--keep-guids",
+    ap = argparse.ArgumentParser(
+        description="Stage an isolated tired-labs/techniques snapshot for a TRR from a git ref."
+    )
+    ap.add_argument("trr_id", help="Local TRR short-GUID ID (e.g., TRR013EE1)")
+    src_group = ap.add_mutually_exclusive_group()
+    src_group.add_argument(
+        "--ref",
+        default="main",
+        help="Git ref to snapshot from (default: main; e.g., origin/main, HEAD, or commit SHA)",
+    )
+    src_group.add_argument(
+        "--working-tree",
         action="store_true",
-        help="Preserve auto_generated_guid entries in staged ART YAML",
+        help="Stage from the local working directory instead of a committed git ref",
+    )
+    ap.add_argument(
+        "--contributor",
+        help="Override contributor attribution when replacing placeholder Contributors metadata",
+    )
+    ap.add_argument(
+        "--repo-url",
+        default=None,
+        help="Base GitHub URL for rewriting local atomics/ links (defaults to origin remote)",
+    )
+    ap.add_argument(
+        "--emulation-ref",
+        default="main",
+        help="Branch/ref used in rewritten atomics/ links (default: main)",
     )
     args = ap.parse_args()
 
-    idx = load_json(os.path.join(RESEARCH, "index.json"))
-    platforms = load_json(os.path.join(REPO, "platforms.json")).get("platforms", {})
+    repo_url = args.repo_url or detect_repo_url()
     trr_id = args.trr_id.upper()
+
+    if args.working_tree:
+        source_ref = "working-tree"
+        source_commit = "working-tree"
+        idx = load_json(os.path.join(RESEARCH, "index.json"))
+        platforms = load_json(os.path.join(REPO, "platforms.json")).get("platforms", {})
+    else:
+        source_ref = args.ref
+        source_commit = resolve_git_commit(source_ref)
+        idx = read_git_json(source_commit, "research/index.json")
+        platforms = read_git_json(source_commit, "platforms.json").get("platforms", {})
+
     matches = [e for e in idx.get("trrs", []) if e.get("id", "").upper() == trr_id]
     if not matches:
-        sys.exit(f"stage_upstream: TRR '{trr_id}' not found in research/index.json")
+        sys.exit(
+            f"stage_upstream: TRR '{trr_id}' not found in research/index.json at {source_ref}"
+        )
 
+    all_ok = True
     for entry in matches:
-        print(f"=== Staging {entry['id']} ({entry['platform']}) ===")
-        if not args.art_only:
-            stage_trr(entry, platforms)
-        stage_atomics(entry, keep_guids=args.keep_guids)
+        plat = entry["platform"].lower()
+        print(
+            f"=== Staging {entry['id']} ({plat}) from {source_ref} "
+            f"({source_commit[:10] if source_commit != 'working-tree' else source_commit}) ==="
+        )
+        if args.working_tree:
+            src_dir = os.path.join(RESEARCH, trr_id.lower(), plat)
+            _, ok = stage_trr(
+                entry=entry,
+                platforms=platforms,
+                source_dir=src_dir,
+                source_ref=source_ref,
+                source_commit=source_commit,
+                repo_url=repo_url,
+                emulation_ref=args.emulation_ref,
+                contributor=args.contributor,
+            )
+            all_ok = all_ok and ok
+        else:
+            with tempfile.TemporaryDirectory(prefix=f"trr_stage_{trr_id.lower()}_") as tmp_root:
+                src_dir = extract_trr_from_ref(source_commit, trr_id, plat, tmp_root)
+                _, ok = stage_trr(
+                    entry=entry,
+                    platforms=platforms,
+                    source_dir=src_dir,
+                    source_ref=source_ref,
+                    source_commit=source_commit,
+                    repo_url=repo_url,
+                    emulation_ref=args.emulation_ref,
+                    contributor=args.contributor,
+                )
+                all_ok = all_ok and ok
 
-    print("\nDone. Review files under upstream/ and follow UPSTREAM.md to submit PRs.")
-    return 0
+    print(
+        f"\nDone. Review files under upstream/{trr_id.lower()}/ and follow UPSTREAM.md "
+        f"to submit to tired-labs/techniques."
+    )
+    return 0 if all_ok else 1
 
 
 if __name__ == "__main__":

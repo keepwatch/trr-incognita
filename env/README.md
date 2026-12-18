@@ -1,4 +1,7 @@
-# Local Platform Environment Files
+# Local Platform & Contributor Files
 
-Store per-platform test credentials here (e.g., `env/snow.env`, `env/aws.env`).
-All `*.env` and `.env*` files in this directory are gitignored by `.gitignore` and must never be committed.
+Store local, non-committed workspace configuration here:
+- Per-platform test credentials (e.g., `env/snow.env`, `env/aws.env`).
+- Local contributor attribution (`env/contributor.json`), created by running `python3 tools/setup_contributor.py`.
+
+All `*.env`, `.env*`, `*_state.json`, and `contributor.json` files in this directory are gitignored by `.gitignore` and must never be committed.

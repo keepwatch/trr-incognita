@@ -7,7 +7,7 @@
       "platform": "snow",
       "external_ids": ["T1213"],
       "tactics": ["Collection"],
-      "status": "assembled",
+      "status": "staged",
       "candidates": [
         "P1",
         "P2",
@@ -45,7 +45,12 @@
         "I": ["P10"],
         "J": ["P11"]
       },
-      "atomics": ["atomics/T1213/T1213.yaml"]
+      "atomics": ["atomics/T1213/T1213.yaml"],
+      "upstream": {
+        "status": "pr_open",
+        "pr_url": "https://github.com/tired-labs/techniques/pull/53",
+        "assigned_id": null
+      }
     }
   ]
 }
