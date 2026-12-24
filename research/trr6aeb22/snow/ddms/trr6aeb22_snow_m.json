@@ -1,0 +1,97 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "caption": "Submit Query with Script Filter",
+      "labels": [
+        "syslog_transaction"
+      ],
+      "properties": {
+        "type": "rest | form",
+        "url": "sysparm_query=javascript:... | DYNAMIC{id}",
+        "query_params": "stripped if denylisted"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": {
+        "x": 460,
+        "y": 0
+      },
+      "caption": "Validate via KittyScript Sandbox",
+      "labels": [
+        "sys_gs_incompatible_scripts",
+        "syslog"
+      ],
+      "properties": {
+        "scope": "rhino.sandbox",
+        "condition": "only on syntax/sandbox rejection"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": {
+        "x": 910,
+        "y": 0
+      },
+      "caption": "Evaluate Allowed Sandbox Expression",
+      "labels": [
+        "No Native Telemetry"
+      ],
+      "properties": {},
+      "style": {
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
+        "outside-position": "top"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r0",
+      "fromId": "n0",
+      "toId": "n1",
+      "type": "QueryConditionValue.eval",
+      "properties": {},
+      "style": {}
+    },
+    {
+      "id": "r1",
+      "fromId": "n1",
+      "toId": "n2",
+      "type": "single expr / sandbox_callable SI",
+      "properties": {},
+      "style": {}
+    }
+  ]
+}

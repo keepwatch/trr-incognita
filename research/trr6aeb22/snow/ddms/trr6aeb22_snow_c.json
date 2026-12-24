@@ -1,0 +1,96 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "caption": "Create Scheduled Job Record",
+      "labels": [
+        "syslog_transaction"
+      ],
+      "properties": {
+        "type": "rest",
+        "url": "/api/now/table/sysauto_script | sys_trigger",
+        "role": "admin"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": {
+        "x": 440,
+        "y": 0
+      },
+      "caption": "Queue Scheduler Trigger",
+      "labels": [
+        "sys_trigger"
+      ],
+      "properties": {
+        "trigger_type": "0 (Run Once)",
+        "persistence": "self-deleted post-run"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#ffffff",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": {
+        "x": 880,
+        "y": 0
+      },
+      "caption": "Execute Worker Script",
+      "labels": [
+        "No Native Telemetry"
+      ],
+      "properties": {},
+      "style": {
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
+        "outside-position": "top"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r0",
+      "fromId": "n0",
+      "toId": "n1",
+      "type": "schedule next_action",
+      "properties": {},
+      "style": {}
+    },
+    {
+      "id": "r1",
+      "fromId": "n1",
+      "toId": "n2",
+      "type": "worker poll (run_as / system)",
+      "properties": {},
+      "style": {}
+    }
+  ]
+}

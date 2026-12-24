@@ -1,0 +1,100 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "caption": "Persist Event Script Action",
+      "labels": [
+        "syslog_transaction",
+        "sys_update_xml",
+        "sys_update_version",
+        "security_log_0.txt"
+      ],
+      "properties": {
+        "table": "sysevent_script_action",
+        "event": "GLIDE_RECORD_ACCESS",
+        "payload": "XML with script"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": {
+        "x": 470,
+        "y": 0
+      },
+      "caption": "Queue Matching Platform Event",
+      "labels": [
+        "sysevent"
+      ],
+      "properties": {
+        "name": "event_name",
+        "state": "processed",
+        "instance": "record sys_id"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": {
+        "x": 920,
+        "y": 0
+      },
+      "caption": "Execute Handler as System",
+      "labels": [
+        "No Native Telemetry"
+      ],
+      "properties": {},
+      "style": {
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
+        "outside-position": "top"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r0",
+      "fromId": "n0",
+      "toId": "n1",
+      "type": "gs.eventQueue / Table API",
+      "properties": {},
+      "style": {}
+    },
+    {
+      "id": "r1",
+      "fromId": "n1",
+      "toId": "n2",
+      "type": "async event processor",
+      "properties": {},
+      "style": {}
+    }
+  ]
+}

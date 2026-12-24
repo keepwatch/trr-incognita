@@ -1,0 +1,102 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "caption": "Author Custom Action Script Step",
+      "labels": [
+        "syslog_transaction",
+        "sys_update_xml",
+        "sys_update_version"
+      ],
+      "properties": {
+        "table": "sys_hub_action_type_definition",
+        "role": "action_designer | admin",
+        "payload": "XML with script"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": {
+        "x": 470,
+        "y": 0
+      },
+      "caption": "Trigger Action Test or Flow",
+      "labels": [
+        "syslog_transaction"
+      ],
+      "properties": {
+        "type": "rest",
+        "url": "/api/now/processflow/action/action_types/{id}/test"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#ffffff",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": {
+        "x": 920,
+        "y": 0
+      },
+      "caption": "Execute Script Step as System",
+      "labels": [
+        "sys_flow_context"
+      ],
+      "properties": {
+        "name": "action name",
+        "state": "COMPLETE",
+        "run_context": "system"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r0",
+      "fromId": "n0",
+      "toId": "n1",
+      "type": "POST test / flow trigger",
+      "properties": {},
+      "style": {}
+    },
+    {
+      "id": "r1",
+      "fromId": "n1",
+      "toId": "n2",
+      "type": "Flow Engine dispatch",
+      "properties": {},
+      "style": {}
+    }
+  ]
+}

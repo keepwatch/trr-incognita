@@ -14,3 +14,4 @@ Technique Research Reports (TRRs) staged in this repository. Local staging IDs u
 | ID | Technique | Platform | External IDs | Status | Procedures / Candidates | Atomics |
 | --- | --- | --- | --- | --- | --- | --- |
 | `TRR013EE1` | [Data from Information Repositories (ServiceNow)](trr013ee1/snow/README.md) | ServiceNow (`snow`) | `T1213` | `assembled` | 10 procedures (`A`–`J`, from `P1`–`P11`) | [`atomics/T1213/T1213.yaml`](../atomics/T1213/T1213.yaml) |
+| `TRR6AEB22` | [Server-Side Script Execution (ServiceNow)](trr6aeb22/snow/README.md) | ServiceNow (`snow`) | `T1059.007` | `assembled` | 13 procedures (`A`–`M`, from `P1`–`P13`) | [`atomics/T1059.007/T1059.007.yaml`](../atomics/T1059.007/T1059.007.yaml) |

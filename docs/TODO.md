@@ -2,15 +2,17 @@
 
 Tracked follow-up items surfaced during TRR reviews.
 
-## 1. Dedicated TRR for ServiceNow Server-Side Script Execution
+## 1. Dedicated TRR for ServiceNow Server-Side Script Execution (`TRR6AEB22` / `T1059.007`)
 
+- **Status**: Stage 2 (`assembled`) complete under [`research/trr6aeb22/snow/README.md`](../research/trr6aeb22/snow/README.md) (13 canonical procedures `A`–`M` with rendered DDMs and empirically validated tests in [`atomics/T1059.007/T1059.007.yaml`](../atomics/T1059.007/T1059.007.yaml)).
 - **Goal**: Author a standalone ServiceNow TRR covering arbitrary server-side Glide JavaScript execution vectors referenced across multiple techniques (e.g., MDSec's ServiceNow research):
   - Background Scripts (`POST /sys.scripts.do`)
   - Fix Scripts (`sys_script_fix`)
-  - Scheduled Script Executions (`sysauto_script`)
-  - Business Rules (`sys_script`), Script Includes (`sys_script_include`), and UI Actions
-  - Report / encoded-query `javascript:` filter evaluations and other indirect evaluation sinks
-- **Follow-up links**: Once assigned a local TRR ID, link `TRR013EE1.SNOW.J` (and any other dependent TRRs such as `TRR8C35E7.SNOW.B`) directly to the new TRR, keeping each downstream TRR focused only on its technique-specific impact and observability.
+  - Scheduled Script Executions (`sysauto_script`) and direct `sys_trigger`
+  - Business Rules (`sys_script`), Script Includes (`sys_script_include`), and UI Actions (`sys_ui_action`)
+  - Scripted REST APIs (`sys_ws_operation`), legacy Processors (`sys_processor` — verified blocked `403` on Brazil), Service Portal Widgets (`sp_widget`), Flow Designer Script Steps, Script Actions (`sysevent_script_action`), Transform Maps (`sys_transform_map`), and Catalog/User Criteria scripts
+  - Report / encoded-query `javascript:` filter evaluations and Dynamic Filter Options (`sys_filter_option_dynamic`)
+- **Follow-up links**: `TRR013EE1.SNOW.J` now links directly to `research/trr6aeb22/snow/README.md`. Remaining cross-branch work: link dependent TRRs on other branches (such as `TRR8C35E7.SNOW.B`) once merged, and run `tools/stage_upstream.py TRR6AEB22` when ready for upstream PRs.
 
 ## 2. Obsidian Vault Organization & Cross-Linking Exploration
 

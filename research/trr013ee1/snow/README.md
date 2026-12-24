@@ -412,7 +412,7 @@ directly inside ServiceNow's Rhino/Java engine. Because ServiceNow supports
 many distinct server-side script execution paths—including Background Scripts,
 Fix Scripts, Scheduled Scripts, Business Rules, and report/encoded-query script
 filters noted in [MDSec's ServiceNow study][mdsec-snow]—those execution paths
-belong in a dedicated script-execution TRR (tracked in [`TODO.md`][repo-todo])
+belong in the dedicated script-execution TRR ([`TRR6AEB22`][trr-script-exec])
 rather than being duplicated here.
 
 What is unique to `T1213` is whether a **table read** performed by an arbitrary
@@ -436,9 +436,9 @@ can determine which tables a script accessed only **indirectly**:
 
 ![DDM for TRR013EE1.SNOW.J](ddms/trr013ee1_snow_j.png)
 
-The DDM delegates the script-execution trigger to the planned dedicated
-script-execution TRR and isolates the `T1213`-specific gap: `GlideRecord` table
-reads and output staging produce no native read telemetry. Source JSON:
+The DDM delegates the script-execution trigger to [`TRR6AEB22`][trr-script-exec]
+and isolates the `T1213`-specific gap: `GlideRecord` table reads and output
+staging produce no native read telemetry. Source JSON:
 [`trr013ee1_snow_j.json`][ddm-j].
 
 ### Telemetry Coverage Summary
@@ -510,6 +510,7 @@ for each procedure under default Brazil logging settings (`Yes` = recorded,
 [snow-defensive-graphql]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#d-closing-the-graphql-logging-gap-telemetry-enablement-guidance
 [snow-ingestion]: ../../../controls/servicenow/INGESTION.md
 [repo-todo]: ../../../docs/TODO.md
+[trr-script-exec]: ../../trr6aeb22/snow/README.md
 [ddm-a]: ddms/trr013ee1_snow_a.json
 [ddm-b]: ddms/trr013ee1_snow_b.json
 [ddm-c]: ddms/trr013ee1_snow_c.json

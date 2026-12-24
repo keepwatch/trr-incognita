@@ -1,0 +1,97 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "caption": "Persist Catalog or Criteria Script",
+      "labels": [
+        "syslog_transaction",
+        "sys_update_xml",
+        "sys_update_version"
+      ],
+      "properties": {
+        "table": "user_criteria | sc_cat_item_producer",
+        "role": "catalog_admin | user_criteria_admin"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": {
+        "x": 470,
+        "y": 0
+      },
+      "caption": "Invoke Service Catalog API",
+      "labels": [
+        "syslog_transaction"
+      ],
+      "properties": {
+        "type": "rest",
+        "url": "/api/sn_sc/servicecatalog/items/{id}[/submit_producer]"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": {
+        "x": 920,
+        "y": 0
+      },
+      "caption": "Execute Catalog Server Script",
+      "labels": [
+        "No Native Telemetry"
+      ],
+      "properties": {},
+      "style": {
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
+        "outside-position": "top"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r0",
+      "fromId": "n0",
+      "toId": "n1",
+      "type": "GET item / POST submit_producer",
+      "properties": {},
+      "style": {}
+    },
+    {
+      "id": "r1",
+      "fromId": "n1",
+      "toId": "n2",
+      "type": "entitlement check / submit",
+      "properties": {},
+      "style": {}
+    }
+  ]
+}

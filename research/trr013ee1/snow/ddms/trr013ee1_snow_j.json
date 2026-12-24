@@ -24,10 +24,10 @@
       },
       "caption": "Execute Server-Side Script",
       "labels": [
-        "Script Execution TRR (TBD)"
+        "TRR6AEB22 (Script Execution)"
       ],
       "properties": {
-        "ref": "dedicated script-execution TRR"
+        "ref": "TRR6AEB22.SNOW.A-M"
       },
       "style": {
         "border-color": "#0062b1",

@@ -1,0 +1,103 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "caption": "Fetch Background Script Form",
+      "labels": [
+        "syslog_transaction"
+      ],
+      "properties": {
+        "type": "other",
+        "url": "/sys.scripts.do",
+        "role": "admin"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#ffffff",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": {
+        "x": 430,
+        "y": 0
+      },
+      "caption": "Submit Background Script",
+      "labels": [
+        "syslog_transaction",
+        "syslog",
+        "security_log_0.txt"
+      ],
+      "properties": {
+        "url": "/sys.scripts.do?...&script=...",
+        "source": "ScriptBackgroundCheck",
+        "event": "BACKGROUND_SCRIPT_EXECUTION"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": {
+        "x": 890,
+        "y": 0
+      },
+      "caption": "Execute Rhino Script",
+      "labels": [
+        "sys_script_execution_history"
+      ],
+      "properties": {
+        "executed_by": "user sys_id",
+        "script": "verbatim source",
+        "result": "script output"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "id": "r0",
+      "fromId": "n0",
+      "toId": "n1",
+      "type": "POST + sysparm_ck",
+      "properties": {},
+      "style": {}
+    },
+    {
+      "id": "r1",
+      "fromId": "n1",
+      "toId": "n2",
+      "type": "evaluate in scope",
+      "properties": {},
+      "style": {}
+    }
+  ]
+}

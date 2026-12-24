@@ -1,0 +1,1016 @@
+attack_technique: T1059.007
+display_name: "Command and Scripting Interpreter: JavaScript"
+
+# Staging reference: TRR6AEB22 (ServiceNow — snow)
+# Empirically validated against ServiceNow Brazil release.
+# Run ONLY against an authorized non-production test instance (e.g., PDI).
+# Credentials come strictly from env vars: SNOW_ADMIN_API_KEY, SNOW_API_KEY,
+# SNOW_ADMIN_COOKIE, SNOW_COOKIE. Never commit real hostnames, tokens, or cookies.
+
+atomic_tests:
+  - name: "TRR6AEB22.SNOW.A — ServiceNow Ad-Hoc Background Script Execution (sys.scripts.do)"
+    description: |
+      Fetches /sys.scripts.do to extract sysparm_ck and submits a read-only Glide JavaScript
+      snippet via POST /sys.scripts.do that logs a diagnostic marker via gs.info(). Empirically
+      validated on ServiceNow Brazil with plain admin (no security_admin elevation required):
+      records verbatim script across syslog (ScriptBackgroundCheck), syslog_transaction
+      (type=other), sys_script_execution_history, and security_log_0.txt
+      (BACKGROUND_SCRIPT_EXECUTION), with zero sys_update_xml rows.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P1_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and an authenticated admin UI session cookie in SNOW_ADMIN_COOKIE.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_COOKIE:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_COOKIE='JSESSIONID=...; ...' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P1 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        PAGE=$(curl -sS -H "Cookie: ${SNOW_ADMIN_COOKIE}" "#{instance_url}/sys.scripts.do")
+        CK=$(printf '%s' "$PAGE" | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'name=[\"'\'']sysparm_ck[\"'\''][^>]*value=[\"'\'']([^\"'\'']+)', s); print(m.group(1) if m else '')")
+        echo "EXTRACTED_CK_LEN=${#CK}"
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -X POST \
+          -H "Cookie: ${SNOW_ADMIN_COOKIE}" \
+          --data-urlencode "sysparm_ck=${CK}" \
+          --data-urlencode "script=gs.info('#{marker}');" \
+          --data-urlencode "sys_scope=global" \
+          --data-urlencode "runscript=Run script" \
+          "#{instance_url}/sys.scripts.do" | grep -E "(#{marker}|HTTP_STATUS|not authorized|Error)" || true
+        echo "[TRR6AEB22.P1 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only diagnostic gs.info() execution; no instance records created or modified."
+
+  - name: "TRR6AEB22.SNOW.B — ServiceNow Stored Fix Script Execution (sys_script_fix)"
+    description: |
+      Creates a synthetic Fix Script (sys_script_fix) and invokes it via ServiceNow's native
+      ScriptFixXMLHttpProcessor endpoint (POST /xmlhttp.do with X-UserToken) in foreground and
+      background modes. Empirically validated on ServiceNow Brazil: writes sys_progress_worker,
+      sys_update_xml, and sys_update_version while omitting sys_script_execution_history,
+      ScriptBackgroundCheck, and syslog_transaction entries for /xmlhttp.do.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      script_name:
+        description: Name for the synthetic Fix Script record.
+        type: string
+        default: ATOMIC_T1059_007_P2_FIX
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P2_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, SNOW_ADMIN_API_KEY (Table API), and SNOW_ADMIN_COOKIE.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ] && [ -n "${SNOW_ADMIN_COOKIE:-}" ]
+        get_prereq_command: |
+          echo "Export SNOW_ADMIN_API_KEY and SNOW_ADMIN_COOKIE before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.SNOW.B START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        PAGE=$(curl -sS -H "Cookie: ${SNOW_ADMIN_COOKIE}" "#{instance_url}/sys.scripts.do")
+        CK=$(printf '%s' "$PAGE" | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'name=[\"'\'']sysparm_ck[\"'\''][^>]*value=[\"'\'']([^\"'\'']+)', s); print(m.group(1) if m else '')")
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'#{script_name}','active':'true','unloadable':'false','script':\"gs.info('#{marker}');\"}))")
+        RESP=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" -d "${PAYLOAD}" "#{instance_url}/api/now/table/sys_script_fix")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p2.sys_id
+        curl -sS -w "\nFG_HTTP:%{http_code}\n" -X POST \
+          -H "Cookie: ${SNOW_ADMIN_COOKIE}" -H "X-UserToken: ${CK}" \
+          --data-urlencode "sysparm_processor=com.snc.apps.ScriptFixXMLHttpProcessor" \
+          --data-urlencode "sysparm_sys_id=${SYS_ID}" \
+          --data-urlencode "sysparm_script_name=#{script_name}" \
+          --data-urlencode "sysparm_background=false" \
+          --data-urlencode "sysparm_ck=${CK}" \
+          "#{instance_url}/xmlhttp.do"
+        echo "[TRR6AEB22.SNOW.B END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p2.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p2.sys_id)
+          [ -n "${SYS_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_script_fix/${SYS_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p2.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.C — ServiceNow Scheduled Script Execution (sysauto_script)"
+    description: |
+      Creates a Scheduled Script Execution (sysauto_script) with run_type=once scheduled ~15s
+      ahead to log a diagnostic marker via gs.info(), waits for execution, and deletes the
+      record in cleanup. Empirically validated on ServiceNow Brazil: bypasses sys_update_xml
+      and sys_update_version and produces no scheduler transaction in syslog_transaction.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      job_name:
+        description: Name for the synthetic scheduled script record.
+        type: string
+        default: ATOMIC_T1059_007_P3A_JOB
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P3A_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY (Table API policy).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P3A START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        RUN_AT=$(python3 -c "import datetime; print((datetime.datetime.utcnow()+datetime.timedelta(seconds=15)).strftime('%Y-%m-%d %H:%M:%S'))")
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'#{job_name}','active':'true','run_type':'once','run_start':'${RUN_AT}','script':\"gs.info('#{marker}');\"}))")
+        RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${PAYLOAD}" \
+          "#{instance_url}/api/now/table/sysauto_script")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_SYSAUTO_SCRIPT_SYS_ID=${SYS_ID} RUN_AT_UTC=${RUN_AT}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p3a.sys_id
+        sleep 25
+        echo "[TRR6AEB22.P3A END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p3a.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p3a.sys_id)
+          if [ -n "${SYS_ID}" ]; then
+            curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+              "#{instance_url}/api/now/table/sysauto_script/${SYS_ID}" >/dev/null
+          fi
+          rm -f /tmp/atomic_t1059_007_p3a.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.C — ServiceNow Direct System Scheduler Trigger Execution (sys_trigger)"
+    description: |
+      Inserts a Run-Once record directly into the operational scheduler table (sys_trigger,
+      trigger_type=0) logging a diagnostic marker via gs.info(). Empirically validated on
+      ServiceNow Brazil: executes as system, self-deletes immediately after completion (404),
+      and leaves zero sys_update_xml, sys_update_version, or sys_audit records.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      trigger_name:
+        description: Name for the synthetic sys_trigger job.
+        type: string
+        default: ATOMIC_T1059_007_P3B_TRIGGER
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P3B_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY (Table API policy).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P3B START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        NEXT_ACTION=$(python3 -c "import datetime; print((datetime.datetime.utcnow()+datetime.timedelta(seconds=5)).strftime('%Y-%m-%d %H:%M:%S'))")
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'#{trigger_name}','trigger_type':'0','state':'0','next_action':'${NEXT_ACTION}','script':\"gs.info('#{marker}');\"}))")
+        RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${PAYLOAD}" \
+          "#{instance_url}/api/now/table/sys_trigger")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_SYS_TRIGGER_SYS_ID=${SYS_ID} NEXT_ACTION_UTC=${NEXT_ACTION}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p3b.sys_id
+        sleep 20
+        CHECK=$(curl -sS -o /dev/null -w "%{http_code}" -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_trigger/${SYS_ID}")
+        echo "POST_EXEC_GET_HTTP=${CHECK}"
+        echo "[TRR6AEB22.P3B END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p3b.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p3b.sys_id)
+          if [ -n "${SYS_ID}" ]; then
+            curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+              "#{instance_url}/api/now/table/sys_trigger/${SYS_ID}" >/dev/null || true
+          fi
+          rm -f /tmp/atomic_t1059_007_p3b.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.D — ServiceNow Business Rule Server-Side Execution (sys_script)"
+    description: |
+      Creates a passive before-query Business Rule (sys_script) on incident scoped strictly
+      to trigger_user that only logs a diagnostic marker via gs.info(), triggers it via a
+      bounded Table API GET, and deletes the Business Rule in cleanup. Empirically validated on
+      ServiceNow Brazil: writes sys_update_xml and sys_update_version (retaining script XML),
+      while the triggering table query shows no Business Rule indicator.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      rule_name:
+        description: Name for the synthetic Business Rule.
+        type: string
+        default: ATOMIC_T1059_007_P4_BR
+      trigger_user:
+        description: ServiceNow user_name whose query triggers the Business Rule condition.
+        type: string
+        default: atomic_test_user
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P4_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY (Table API policy).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P4 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'#{rule_name}','collection':'incident','active':'true','advanced':'true','when':'before','action_query':'true','condition':\"gs.getUserName() == '#{trigger_user}'\",'script':\"(function executeRule(current, previous) { gs.info('#{marker}'); })(current, previous);\"}))")
+        RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${PAYLOAD}" \
+          "#{instance_url}/api/now/table/sys_script")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_BR_SYS_ID=${SYS_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p4.sys_id
+        curl -sS -o /dev/null -w "TRIGGER_HTTP:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY:-${SNOW_ADMIN_API_KEY}}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/incident?sysparm_limit=1&sysparm_fields=sys_id"
+        echo "[TRR6AEB22.P4 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p4.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p4.sys_id)
+          if [ -n "${SYS_ID}" ]; then
+            curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+              "#{instance_url}/api/now/table/sys_script/${SYS_ID}" >/dev/null
+          fi
+          rm -f /tmp/atomic_t1059_007_p4.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.E — ServiceNow Script Include and GlideAjax Execution (sys_script_include + xmlhttp.do)"
+    description: |
+      Creates a client-callable Script Include (sys_script_include) extending
+      AbstractAjaxProcessor, invokes it through /xmlhttp.do with X-UserToken, and deletes the
+      record in cleanup. Empirically validated on ServiceNow Brazil: writes sys_update_xml and
+      sys_update_version on definition while producing ZERO syslog_transaction rows on
+      /xmlhttp.do invocation.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      script_include_name:
+        description: Class name for the synthetic client-callable Script Include.
+        type: string
+        default: AtomicT1059007P5Ajax
+      marker:
+        description: Harmless unique log marker printed via gs.info() and returned.
+        type: string
+        default: ATOMIC_T1059_007_P5_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, SNOW_ADMIN_API_KEY, and SNOW_COOKIE (or SNOW_ADMIN_COOKIE) for /xmlhttp.do.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ] && ( [ -n "${SNOW_COOKIE:-}" ] || [ -n "${SNOW_ADMIN_COOKIE:-}" ] )
+        get_prereq_command: |
+          echo "Export SNOW_ADMIN_API_KEY and SNOW_COOKIE (or SNOW_ADMIN_COOKIE) before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P5 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        COOKIE_VAL="${SNOW_COOKIE:-${SNOW_ADMIN_COOKIE}}"
+        SCRIPT_BODY="var #{script_include_name} = Class.create(); #{script_include_name}.prototype = Object.extendsObject(AbstractAjaxProcessor, { ping: function() { gs.info('#{marker}'); return '#{marker}'; }, type: '#{script_include_name}' });"
+        PAYLOAD=$(python3 -c "import json,sys; print(json.dumps({'name':'#{script_include_name}','api_name':'global.#{script_include_name}','client_callable':'true','active':'true','access':'public','script':sys.argv[1]}))" "${SCRIPT_BODY}")
+        RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${PAYLOAD}" \
+          "#{instance_url}/api/now/table/sys_script_include")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_SCRIPT_INCLUDE_SYS_ID=${SYS_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p5.sys_id
+        PAGE=$(curl -sS -H "Cookie: ${COOKIE_VAL}" "#{instance_url}/sys.scripts.do")
+        CK=$(printf '%s' "$PAGE" | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'name=[\"'\'']sysparm_ck[\"'\''][^>]*value=[\"'\'']([^\"'\'']+)', s); print(m.group(1) if m else '')")
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" \
+          -H "Cookie: ${COOKIE_VAL}" \
+          -H "X-UserToken: ${CK}" \
+          "#{instance_url}/xmlhttp.do?sysparm_processor=#{script_include_name}&sysparm_name=ping"
+        echo "[TRR6AEB22.P5 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p5.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p5.sys_id)
+          if [ -n "${SYS_ID}" ]; then
+            curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+              "#{instance_url}/api/now/table/sys_script_include/${SYS_ID}" >/dev/null
+          fi
+          rm -f /tmp/atomic_t1059_007_p5.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.F — ServiceNow Scripted REST API Execution (sys_ws_definition / sys_ws_operation)"
+    description: |
+      Creates a synthetic Scripted REST API (sys_ws_definition) and GET resource
+      (sys_ws_operation) that logs a diagnostic marker via gs.info() and returns JSON, invokes
+      it with X-UserToken, and deletes both records in cleanup. Empirically validated on
+      ServiceNow Brazil: writes sys_update_xml, sys_update_version, syslog_transaction
+      (type=rest), and security_log_0.txt GLIDE_RECORD_ACCESS on sys_ws_definition insert.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      api_name:
+        description: Display name for the synthetic Scripted REST API.
+        type: string
+        default: ATOMIC_T1059_007_P6A_API
+      service_id:
+        description: URL service_id slug for the synthetic Scripted REST API.
+        type: string
+        default: atomic_t1059_007_p6a
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P6A_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY (Table API policy; custom API uses requires_authentication=true or session cookie).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P6A START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        DEF_RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"name\":\"#{api_name}\",\"service_id\":\"#{service_id}\",\"active\":\"true\"}" \
+          "#{instance_url}/api/now/table/sys_ws_definition")
+        DEF_ID=$(printf '%s' "$DEF_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        BASE_URI=$(printf '%s' "$DEF_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('base_uri',''))")
+        echo "${DEF_ID}" > /tmp/atomic_t1059_007_p6a_def.sys_id
+        OP_PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'ping','http_method':'GET','relative_path':'/ping','web_service_definition':'${DEF_ID}','requires_authentication':'true','active':'true','operation_script':\"(function process(request, response) { gs.info('#{marker}'); response.setBody({status: 'ok', marker: '#{marker}'}); })(request, response);\"}))")
+        OP_RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${OP_PAYLOAD}" \
+          "#{instance_url}/api/now/table/sys_ws_operation")
+        OP_ID=$(printf '%s' "$OP_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "${OP_ID}" > /tmp/atomic_t1059_007_p6a_op.sys_id
+        echo "CREATED_WS_DEF=${DEF_ID} WS_OP=${OP_ID} BASE_URI=${BASE_URI}"
+        if [ -n "${SNOW_ADMIN_COOKIE:-}" ]; then
+          PAGE=$(curl -sS -H "Cookie: ${SNOW_ADMIN_COOKIE}" "#{instance_url}/sys.scripts.do")
+          CK=$(printf '%s' "$PAGE" | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'name=[\"'\'']sysparm_ck[\"'\''][^>]*value=[\"'\'']([^\"'\'']+)', s); print(m.group(1) if m else '')")
+          curl -sS -w "\nHTTP_STATUS:%{http_code}\n" -H "Cookie: ${SNOW_ADMIN_COOKIE}" -H "X-UserToken: ${CK}" "#{instance_url}${BASE_URI}/ping"
+        else
+          curl -sS -w "\nHTTP_STATUS:%{http_code}\n" -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}${BASE_URI}/ping"
+        fi
+        echo "[TRR6AEB22.P6A END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p6a_op.sys_id ]; then
+          OP_ID=$(cat /tmp/atomic_t1059_007_p6a_op.sys_id)
+          [ -n "${OP_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_ws_operation/${OP_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p6a_op.sys_id
+        fi
+        if [ -f /tmp/atomic_t1059_007_p6a_def.sys_id ]; then
+          DEF_ID=$(cat /tmp/atomic_t1059_007_p6a_def.sys_id)
+          [ -n "${DEF_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_ws_definition/${DEF_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p6a_def.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.F — ServiceNow Legacy Scripted Processor Availability Check (sys_processor)"
+    description: |
+      Tests whether legacy scripted HTTP processors (sys_processor) can be created and invoked
+      via GET /{path}.do on the target release. Empirically validated on ServiceNow Brazil:
+      POST /api/now/table/sys_processor returns HTTP 403 even as admin (deprecated/blocked),
+      logging syslog_transaction (http_response_code=200, output_length=0) and syslog
+      ServletErrorListener.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      processor_path:
+        description: URL path slug for the synthetic processor (invoked as /{path}.do).
+        type: string
+        default: atomic_t1059_007_p6b
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P6B_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, SNOW_ADMIN_API_KEY, and SNOW_ADMIN_COOKIE for /{path}.do.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ] && [ -n "${SNOW_ADMIN_COOKIE:-}" ]
+        get_prereq_command: |
+          echo "Export SNOW_ADMIN_API_KEY and SNOW_ADMIN_COOKIE before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P6B START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'ATOMIC_T1059_007_P6B','path':'#{processor_path}','type':'script','active':'true','script':\"(function process(g_request, g_response, g_processor) { gs.info('#{marker}'); g_processor.writeOutput('text/plain', '#{marker}'); })(g_request, g_response, g_processor);\"}))")
+        RESP=$(curl -sS -w "\nCREATE_HTTP:%{http_code}" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${PAYLOAD}" \
+          "#{instance_url}/api/now/table/sys_processor")
+        SYS_ID=$(printf '%s' "$RESP" | sed '$d' | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))" 2>/dev/null || echo "")
+        echo "CREATED_PROCESSOR_SYS_ID=${SYS_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p6b.sys_id
+        if [ -n "${SYS_ID}" ]; then
+          curl -sS -w "\nINVOKE_HTTP:%{http_code}\n" \
+            -H "Cookie: ${SNOW_ADMIN_COOKIE}" \
+            "#{instance_url}/#{processor_path}.do"
+        else
+          echo "$RESP"
+        fi
+        echo "[TRR6AEB22.P6B END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p6b.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p6b.sys_id)
+          [ -n "${SYS_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_processor/${SYS_ID}" >/dev/null || true
+          rm -f /tmp/atomic_t1059_007_p6b.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.G — ServiceNow Server-Side UI Action Execution (sys_ui_action)"
+    description: |
+      Validates creating and triggering a server-side UI Action (client=false) on a benign
+      incident record via Classic UI form submission (POST /incident.do). Empirically validated
+      on ServiceNow Brazil: logs syslog_transaction (type=form, code=302) preserving sys_action
+      and sys_action_id in url on non-denylisted tables, plus sys_update_xml and
+      sys_update_version.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      action_name:
+        description: Internal action_name for the synthetic UI Action.
+        type: string
+        default: atomic_t1059_007_p7
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P7_EXECUTED
+    executor:
+      name: manual
+      steps: |
+        1. Log in to #{instance_url} as an authorized admin (or ui_action_admin to test delegated boundary) and record the UTC start timestamp.
+        2. Navigate to System Definition > UI Actions (#{instance_url}/sys_ui_action_list.do) and click New.
+        3. Set Name=ATOMIC_T1059_007_P7, Table=incident, Action name=#{action_name}, Form button=true, Client=false, Active=true, Condition=gs.hasRole('admin'), Script:
+             gs.info('#{marker}');
+             action.setRedirectURL(current);
+           Save the record and note its sys_id.
+        4. Open any benign test incident record and click the ATOMIC_T1059_007_P7 button (record UTC timestamp).
+        5. Export matching rows from syslog_transaction (check if sys_action=#{action_name} is logged), syslog, sys_update_xml, sys_update_version, and sys_audit.
+        6. Cleanup: delete the ATOMIC_T1059_007_P7 record from sys_ui_action.
+
+  - name: "TRR6AEB22.SNOW.H — ServiceNow Service Portal Widget Server Script Execution (sp_widget)"
+    description: |
+      Creates a synthetic non-public Service Portal widget (sp_widget) containing a diagnostic
+      gs.info() script, invokes POST /api/now/sp/widget/{sys_id}?portal_id={portal_id} with
+      session cookie and X-UserToken, and deletes the widget in cleanup. Empirically validated
+      on ServiceNow Brazil: returns HTTP 201 with rendered widget data, logs syslog_transaction
+      (type=rest, portal_id preserved), sys_update_xml, sys_update_version, and sys_audit_delete.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      widget_name:
+        description: Display name for the synthetic sp_widget record.
+        type: string
+        default: ATOMIC_T1059_007_P8_WIDGET
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P8_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, SNOW_ADMIN_API_KEY (Table API), and SNOW_ADMIN_COOKIE.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ] && [ -n "${SNOW_ADMIN_COOKIE:-}" ]
+        get_prereq_command: |
+          echo "Export SNOW_ADMIN_API_KEY and SNOW_ADMIN_COOKIE before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.SNOW.H START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        PORTAL_ID=$(curl -sS -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" "#{instance_url}/api/now/table/sp_portal?sysparm_query=url_suffix=sp&sysparm_fields=sys_id&sysparm_limit=1" | python3 -c "import sys,json; r=json.load(sys.stdin).get('result',[]); print(r[0]['sys_id'] if r else '')")
+        PAGE=$(curl -sS -H "Cookie: ${SNOW_ADMIN_COOKIE}" "#{instance_url}/sys.scripts.do")
+        CK=$(printf '%s' "$PAGE" | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'name=[\"'\'']sysparm_ck[\"'\''][^>]*value=[\"'\'']([^\"'\'']+)', s); print(m.group(1) if m else '')")
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'#{widget_name}','id':'atomic_t1059_007_p8','public':'false','internal':'false','template':'<div>{{data.marker}}</div>','script':\"(function() { gs.info('#{marker}'); data.marker = '#{marker}'; })();\"}))")
+        RESP=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" -d "${PAYLOAD}" "#{instance_url}/api/now/table/sp_widget")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_SP_WIDGET_SYS_ID=${SYS_ID} PORTAL_ID=${PORTAL_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p8.sys_id
+        curl -sS -w "\nHTTP_STATUS:%{http_code}\n" -X POST \
+          -H "Cookie: ${SNOW_ADMIN_COOKIE}" -H "X-UserToken: ${CK}" \
+          -H "Accept: application/json" -H "Content-Type: application/json" \
+          -d "{}" \
+          "#{instance_url}/api/now/sp/widget/${SYS_ID}?portal_id=${PORTAL_ID}"
+        echo "[TRR6AEB22.SNOW.H END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p8.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p8.sys_id)
+          [ -n "${SYS_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sp_widget/${SYS_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p8.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.I — ServiceNow Workflow Studio Script Step Execution"
+    description: |
+      Validates authoring and executing a synthetic Flow Designer / Workflow Studio custom
+      Action containing a Script Step. Empirically validated on ServiceNow Brazil: script
+      executes under system context, logs sys_flow_context (state=COMPLETE), sys_update_xml
+      and sys_update_version (with Script Step code in XML payload), and syslog_transaction
+      (/api/now/processflow/action/action_types/{id}/test); sys_flow_log records zero rows
+      under default com.glide.hub.flow_engine.log_level=WARN.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      action_name:
+        description: Name for the synthetic custom Action.
+        type: string
+        default: ATOMIC_T1059_007_P9_ACTION
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P9_EXECUTED
+    executor:
+      name: manual
+      steps: |
+        1. Log in to #{instance_url} as a delegated action_designer test user (preferred) or admin, and record the UTC start timestamp.
+        2. Open Workflow Studio / Flow Designer > Create New > Action named #{action_name}.
+        3. Add a Script Step (set Required Runtime / Run As if testing System User context) with:
+             (function execute(inputs, outputs) {
+               gs.info('#{marker}');
+             })(inputs, outputs);
+        4. Save and click Test > Run Test (record UTC timestamp).
+        5. Export matching rows from sys_flow_context, sys_flow_log, syslog, syslog_transaction, sys_update_xml, sys_update_version, and sys_audit.
+        6. Cleanup: delete the #{action_name} custom Action from sys_hub_action_type_definition / Workflow Studio.
+
+  - name: "TRR6AEB22.SNOW.J — ServiceNow Event Script Action Execution (sysevent_script_action)"
+    description: |
+      Registers a synthetic event (atomic.t1059_007.p10), creates a sysevent_script_action
+      bound to that event logging a diagnostic marker, queues an event with a valid incident
+      instance sys_id into sysevent, and deletes the event definition and script action in
+      cleanup. Empirically validated on ServiceNow Brazil: executes asynchronously as system,
+      marks sysevent state=processed, writes sys_update_xml, sys_update_version, and
+      security_log_0.txt GLIDE_RECORD_ACCESS on sysevent_script_action insert.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      event_name:
+        description: Synthetic event name registered in sysevent_register.
+        type: string
+        default: atomic.t1059_007.p10
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P10_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY (Table API policy).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P10 START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        REG_RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"event_name\":\"#{event_name}\",\"table\":\"incident\",\"description\":\"Synthetic TRR6AEB22 P10 event\"}" \
+          "#{instance_url}/api/now/table/sysevent_register")
+        REG_ID=$(printf '%s' "$REG_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "${REG_ID}" > /tmp/atomic_t1059_007_p10_reg.sys_id
+        ACT_PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'ATOMIC_T1059_007_P10_ACTION','event_name':'#{event_name}','active':'true','script':\"gs.info('#{marker}');\"}))")
+        ACT_RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${ACT_PAYLOAD}" \
+          "#{instance_url}/api/now/table/sysevent_script_action")
+        ACT_ID=$(printf '%s' "$ACT_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "${ACT_ID}" > /tmp/atomic_t1059_007_p10_act.sys_id
+        echo "CREATED_EVENT_REG=${REG_ID} SCRIPT_ACTION=${ACT_ID}"
+        INC_ID=$(curl -sS -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" "#{instance_url}/api/now/table/incident?sysparm_fields=sys_id&sysparm_limit=1" | python3 -c "import sys,json; r=json.load(sys.stdin).get('result',[]); print(r[0]['sys_id'] if r else '')")
+        curl -sS -w "\nQUEUE_HTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"name\":\"#{event_name}\",\"table\":\"incident\",\"instance\":\"${INC_ID}\",\"parm1\":\"trr6aeb22_p10\",\"state\":\"ready\"}" \
+          "#{instance_url}/api/now/table/sysevent" | head -c 400
+        sleep 15
+        echo ""
+        echo "[TRR6AEB22.P10 END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p10_act.sys_id ]; then
+          ACT_ID=$(cat /tmp/atomic_t1059_007_p10_act.sys_id)
+          [ -n "${ACT_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sysevent_script_action/${ACT_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p10_act.sys_id
+        fi
+        if [ -f /tmp/atomic_t1059_007_p10_reg.sys_id ]; then
+          REG_ID=$(cat /tmp/atomic_t1059_007_p10_reg.sys_id)
+          [ -n "${REG_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sysevent_register/${REG_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p10_reg.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.K — ServiceNow Import Set Transform Map Script Execution (sys_transform_map)"
+    description: |
+      Creates a synthetic Transform Map (sys_transform_map) with run_script=true targeting
+      a staging table whose 4-argument transformRow(source, target, map, log) script sets
+      ignore=true and logs a diagnostic marker via gs.info() so zero target records are
+      modified. Triggers via POST /api/now/import/{staging_table} and deletes the Transform Map
+      in cleanup. Empirically validated on ServiceNow Brazil: writes sys_import_set,
+      sys_import_set_run, sys_update_xml, sys_update_version, and syslog_transaction.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      staging_table:
+        description: Benign import set staging table (extends sys_import_set_row).
+        type: string
+        default: imp_notification
+      target_table:
+        description: Target table referenced by the Transform Map (ignore=true prevents writes).
+        type: string
+        default: incident
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P11_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY bound to Table API and Import Set API (now/import) policies.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Export SNOW_ADMIN_API_KEY (with now/table and now/import policies) before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.SNOW.K START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'ATOMIC_T1059_007_P11_TMAP','source_table':'#{staging_table}','target_table':'#{target_table}','active':'true','run_script':'true','script':\"(function transformRow(source, target, map, log) { ignore = true; gs.info('#{marker}'); })(source, target, map, log);\"}))")
+        RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${PAYLOAD}" \
+          "#{instance_url}/api/now/table/sys_transform_map")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_TRANSFORM_MAP_SYS_ID=${SYS_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p11.sys_id
+        if [ -n "${SNOW_ADMIN_COOKIE:-}" ]; then
+          PAGE=$(curl -sS -H "Cookie: ${SNOW_ADMIN_COOKIE}" "#{instance_url}/sys.scripts.do")
+          CK=$(printf '%s' "$PAGE" | python3 -c "import re,sys; s=sys.stdin.read(); m=re.search(r'name=[\"'\'']sysparm_ck[\"'\''][^>]*value=[\"'\'']([^\"'\'']+)', s); print(m.group(1) if m else '')")
+          curl -sS -w "\nIMPORT_HTTP:%{http_code}\n" -X POST \
+            -H "Cookie: ${SNOW_ADMIN_COOKIE}" -H "X-UserToken: ${CK}" \
+            -H "Accept: application/json" -H "Content-Type: application/json" \
+            -d "{\"u_short_description\":\"ATOMIC_T1059_007_P11_ROW\"}" \
+            "#{instance_url}/api/now/import/#{staging_table}"
+        else
+          curl -sS -w "\nIMPORT_HTTP:%{http_code}\n" -X POST \
+            -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+            -H "Accept: application/json" -H "Content-Type: application/json" \
+            -d "{\"u_short_description\":\"ATOMIC_T1059_007_P11_ROW\"}" \
+            "#{instance_url}/api/now/import/#{staging_table}"
+        fi
+        echo "[TRR6AEB22.SNOW.K END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p11.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p11.sys_id)
+          [ -n "${SYS_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_transform_map/${SYS_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p11.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.L — ServiceNow Advanced User Criteria Script Execution (user_criteria)"
+    description: |
+      Creates a synthetic advanced User Criteria record (user_criteria, advanced=true),
+      temporarily attaches it to an existing catalog item via sc_cat_item_user_criteria_mtom,
+      triggers entitlement evaluation via GET /api/sn_sc/servicecatalog/items/{id}, and deletes
+      both records in cleanup. Empirically validated on ServiceNow Brazil: script executes in
+      the querying user's context; logs sys_update_xml, sys_update_version, and
+      syslog_transaction.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      criteria_name:
+        description: Name for the synthetic user_criteria record.
+        type: string
+        default: ATOMIC_T1059_007_P12A_UC
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P12A_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY bound to Table API and Service Catalog API (sn_sc/servicecatalog) policies.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Export SNOW_ADMIN_API_KEY (with now/table and sn_sc/servicecatalog policies) before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.SNOW.L-UC START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        CAT_ID=$(curl -sS -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" "#{instance_url}/api/now/table/sc_cat_item?sysparm_query=active=true&sysparm_fields=sys_id&sysparm_limit=1" | python3 -c "import sys,json; r=json.load(sys.stdin).get('result',[]); print(r[0]['sys_id'] if r else '')")
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'#{criteria_name}','active':'true','advanced':'true','script':\"gs.info('#{marker}'); answer = false;\"}))")
+        RESP=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" -d "${PAYLOAD}" "#{instance_url}/api/now/table/user_criteria")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p12a.sys_id
+        MTOM_RESP=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" -d "{\"sc_cat_item\":\"${CAT_ID}\",\"user_criteria\":\"${SYS_ID}\"}" "#{instance_url}/api/now/table/sc_cat_item_user_criteria_mtom")
+        MTOM_ID=$(printf '%s' "$MTOM_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "${MTOM_ID}" > /tmp/atomic_t1059_007_p12a_mtom.sys_id
+        echo "CREATED_USER_CRITERIA=${SYS_ID} MTOM=${MTOM_ID} CAT_ITEM=${CAT_ID}"
+        curl -sS -o /dev/null -w "CATALOG_HTTP:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY:-${SNOW_ADMIN_API_KEY}}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/sn_sc/servicecatalog/items/${CAT_ID}"
+        echo "[TRR6AEB22.SNOW.L-UC END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p12a_mtom.sys_id ]; then
+          MTOM_ID=$(cat /tmp/atomic_t1059_007_p12a_mtom.sys_id)
+          [ -n "${MTOM_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sc_cat_item_user_criteria_mtom/${MTOM_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p12a_mtom.sys_id
+        fi
+        if [ -f /tmp/atomic_t1059_007_p12a.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p12a.sys_id)
+          [ -n "${SYS_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/user_criteria/${SYS_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p12a.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.L — ServiceNow Service Catalog Record Producer Script Execution (sc_cat_item_producer)"
+    description: |
+      Creates a synthetic Record Producer (sc_cat_item_producer) whose script calls
+      current.setAbortAction(true) and logs a diagnostic marker via gs.info() so zero target
+      records are created. Submits it via Service Catalog API submit_producer and deletes the
+      Record Producer in cleanup. Empirically validated on ServiceNow Brazil: writes
+      sys_update_xml, sys_update_version, sys_audit_delete, and syslog_transaction.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      producer_name:
+        description: Name for the synthetic Record Producer.
+        type: string
+        default: ATOMIC_T1059_007_P12B_RP
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P12B_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY bound to Table API and Service Catalog API (sn_sc/servicecatalog) policies.
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Export SNOW_ADMIN_API_KEY (with now/table and sn_sc/servicecatalog policies) before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P12B START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'name':'#{producer_name}','table_name':'incident','active':'true','script':\"current.setAbortAction(true); gs.info('#{marker}');\"}))")
+        RESP=$(curl -sS -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "${PAYLOAD}" \
+          "#{instance_url}/api/now/table/sc_cat_item_producer")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_PRODUCER_SYS_ID=${SYS_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p12b.sys_id
+        curl -sS -w "\nSUBMIT_HTTP:%{http_code}\n" -X POST \
+          -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" \
+          -H "Accept: application/json" \
+          -H "Content-Type: application/json" \
+          -d "{\"sysparm_quantity\":\"1\",\"variables\":{}}" \
+          "#{instance_url}/api/sn_sc/servicecatalog/items/${SYS_ID}/submit_producer"
+        echo "[TRR6AEB22.P12B END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p12b.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p12b.sys_id)
+          [ -n "${SYS_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sc_cat_item_producer/${SYS_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p12b.sys_id
+        fi
+
+  - name: "TRR6AEB22.SNOW.M — ServiceNow Encoded Query javascript: Filter Evaluation"
+    description: |
+      Executes read-only low-privilege encoded-query probes containing javascript: expressions:
+      (1) allowed sandboxed gs.getUserName() against non-denylisted incident and denylisted
+      kb_knowledge/sys_user, and (2) a non-allowlisted Guarded Script (KittyScriptEvaluator)
+      probe (var x=1;x;). Empirically validated on ServiceNow Brazil: valid expressions execute
+      silently (query string stripped on denylisted tables); rejected expressions log to
+      sys_gs_incompatible_scripts and syslog (ServletErrorListener).
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl and SNOW_API_KEY (low-privilege user bound to Table API policy).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && [ -n "${SNOW_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and export SNOW_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.P13A START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        curl -sS -w "\nPROBE1_INCIDENT_HTTP:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/incident?sysparm_query=short_description=javascript:gs.getUserName()&sysparm_limit=1&sysparm_fields=sys_id"
+        curl -sS -w "\nPROBE2_KB_HTTP:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/kb_knowledge?sysparm_query=short_description=javascript:gs.getUserName()&sysparm_limit=1&sysparm_fields=sys_id"
+        curl -sS -w "\nPROBE3_GUARDED_HTTP:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/incident?sysparm_query=short_description=javascript:var%20x=1%3Bx%3B&sysparm_limit=1&sysparm_fields=sys_id"
+        echo "[TRR6AEB22.P13A END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        echo "Read-only encoded-query probes; no instance state modified."
+
+  - name: "TRR6AEB22.SNOW.M — ServiceNow Dynamic Filter Option Script Evaluation (sys_filter_option_dynamic)"
+    description: |
+      Creates a sandbox-callable Script Include (sandbox_callable=true) and a synthetic
+      Dynamic Filter Option (sys_filter_option_dynamic) calling a single expression
+      new <Class>().getTarget(), triggers it via Table API caller_idDYNAMIC{sys_id}, and
+      deletes both records in cleanup. Empirically validated on ServiceNow Brazil: single
+      expressions invoking sandbox_callable Script Includes execute silently
+      (glide.security.sandbox_no_logging=true suppresses gs.info()), while multi-statement
+      Dynamic Filter scripts are rejected by KittyScriptEvaluator and logged to
+      sys_gs_incompatible_scripts and syslog.
+    supported_platforms:
+      - saas
+    input_arguments:
+      instance_url:
+        description: Base URL of the authorized ServiceNow test instance (no trailing slash).
+        type: url
+        default: https://dev00000.service-now.com
+      filter_label:
+        description: Label for the synthetic Dynamic Filter Option.
+        type: string
+        default: ATOMIC_T1059_007_P13B_FILTER
+      marker:
+        description: Harmless unique log marker printed via gs.info().
+        type: string
+        default: ATOMIC_T1059_007_P13B_EXECUTED
+    dependency_executor_name: bash
+    dependencies:
+      - description: |
+          Requires curl, python3, and SNOW_ADMIN_API_KEY (Table API policy).
+        prereq_command: |
+          command -v curl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1 && [ -n "${SNOW_ADMIN_API_KEY:-}" ]
+        get_prereq_command: |
+          echo "Install curl and python3, and export SNOW_ADMIN_API_KEY='<api-key>' before running."
+          exit 1
+    executor:
+      name: bash
+      elevation_required: false
+      command: |
+        echo "[TRR6AEB22.SNOW.M-DYN START UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+        SI_SCRIPT="var AtomicT1059007DynHelper = Class.create(); AtomicT1059007DynHelper.prototype = { initialize: function() {}, getTarget: function() { gs.info('#{marker}'); return gs.getUserID(); }, type: 'AtomicT1059007DynHelper' };"
+        SI_PAYLOAD=$(python3 -c "import json,sys; print(json.dumps({'name':'AtomicT1059007DynHelper','api_name':'global.AtomicT1059007DynHelper','client_callable':'true','sandbox_callable':'true','active':'true','access':'public','script':sys.argv[1]}))" "${SI_SCRIPT}")
+        SI_RESP=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" -d "${SI_PAYLOAD}" "#{instance_url}/api/now/table/sys_script_include")
+        SI_ID=$(printf '%s' "$SI_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "${SI_ID}" > /tmp/atomic_t1059_007_p13b_si.sys_id
+        PAYLOAD=$(python3 -c "import json; print(json.dumps({'label':'#{filter_label}','table':'incident','field_type':'reference','referenced_table':'sys_user','available_for_filter':'true','active':'true','script':'new AtomicT1059007DynHelper().getTarget()'}))")
+        RESP=$(curl -sS -X POST -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" -H "Accept: application/json" -H "Content-Type: application/json" -d "${PAYLOAD}" "#{instance_url}/api/now/table/sys_filter_option_dynamic")
+        SYS_ID=$(printf '%s' "$RESP" | python3 -c "import sys,json; print(json.load(sys.stdin).get('result',{}).get('sys_id',''))")
+        echo "CREATED_DYN_FILTER_SYS_ID=${SYS_ID} SI_ID=${SI_ID}"
+        echo "${SYS_ID}" > /tmp/atomic_t1059_007_p13b.sys_id
+        curl -sS -o /dev/null -w "TRIGGER_HTTP:%{http_code}\n" \
+          -H "x-sn-apikey: ${SNOW_API_KEY:-${SNOW_ADMIN_API_KEY}}" \
+          -H "Accept: application/json" \
+          "#{instance_url}/api/now/table/incident?sysparm_query=caller_idDYNAMIC${SYS_ID}&sysparm_limit=1&sysparm_fields=sys_id"
+        echo "[TRR6AEB22.SNOW.M-DYN END UTC] $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      cleanup_command: |
+        if [ -f /tmp/atomic_t1059_007_p13b.sys_id ]; then
+          SYS_ID=$(cat /tmp/atomic_t1059_007_p13b.sys_id)
+          [ -n "${SYS_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_filter_option_dynamic/${SYS_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p13b.sys_id
+        fi
+        if [ -f /tmp/atomic_t1059_007_p13b_si.sys_id ]; then
+          SI_ID=$(cat /tmp/atomic_t1059_007_p13b_si.sys_id)
+          [ -n "${SI_ID}" ] && curl -sS -X DELETE -H "x-sn-apikey: ${SNOW_ADMIN_API_KEY}" "#{instance_url}/api/now/table/sys_script_include/${SI_ID}" >/dev/null
+          rm -f /tmp/atomic_t1059_007_p13b_si.sys_id
+        fi

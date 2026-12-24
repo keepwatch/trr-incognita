@@ -1,0 +1,231 @@
+{
+  "trr_id": "TRR6AEB22",
+  "platform": "snow",
+  "external_ids": ["T1059.007"],
+  "atomic_file": "atomics/T1059.007/T1059.007.yaml",
+  "telemetry_drop_dir": "research/trr6aeb22/snow/telemetry/",
+  "recommended_telemetry_tables": [
+    "sys_script_execution_history",
+    "syslog",
+    "syslog_transaction",
+    "sys_update_xml",
+    "sys_update_version",
+    "sys_audit",
+    "sys_audit_delete",
+    "sys_trigger",
+    "sys_execution_tracker",
+    "sys_flow_context",
+    "sys_flow_log",
+    "sysevent",
+    "sys_import_set",
+    "sys_import_set_run"
+  ],
+  "recommended_node_logs": [
+    "security_log_0.txt",
+    "localhost_log.YYYY-MM-DD.txt"
+  ],
+  "candidates": [
+    {
+      "id": "P1",
+      "name": "Ad-Hoc Background Script Execution",
+      "art_tests": ["P1 — ServiceNow Ad-Hoc Background Script Execution (sys.scripts.do)"],
+      "drop_subdir": "telemetry/P1",
+      "tables_to_export": [
+        "sys_script_execution_history",
+        "syslog",
+        "syslog_transaction",
+        "sys_update_xml",
+        "sys_audit"
+      ],
+      "notes": "Also check security_log_0.txt for BACKGROUND_SCRIPT_EXECUTION and confirm whether security_admin elevation is required."
+    },
+    {
+      "id": "P2",
+      "name": "Stored Fix Script Execution",
+      "art_tests": ["P2 — ServiceNow Stored Fix Script Execution (sys_script_fix)"],
+      "drop_subdir": "telemetry/P2",
+      "tables_to_export": [
+        "sys_execution_tracker",
+        "syslog",
+        "syslog_transaction",
+        "sys_script_execution_history",
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit"
+      ],
+      "notes": "Manual UI test (Foreground and Background). Key check: whether sys_script_execution_history or ScriptBackgroundCheck fires."
+    },
+    {
+      "id": "P3",
+      "name": "Scheduled Script Execution and Direct Scheduler Trigger",
+      "art_tests": [
+        "P3a — ServiceNow Scheduled Script Execution (sysauto_script)",
+        "P3b — ServiceNow Direct System Scheduler Trigger Execution (sys_trigger)"
+      ],
+      "drop_subdir": "telemetry/P3",
+      "tables_to_export": [
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog",
+        "sys_trigger"
+      ],
+      "notes": "Compare metadata-backed P3a vs direct operational P3b (check self-deletion and sys_update_xml bypass)."
+    },
+    {
+      "id": "P4",
+      "name": "Database-Triggered Business Rule Execution",
+      "art_tests": ["P4 — ServiceNow Business Rule Server-Side Execution (sys_script)"],
+      "drop_subdir": "telemetry/P4",
+      "tables_to_export": [
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Passive before-query Business Rule scoped to trigger_user; modifies zero incident records."
+    },
+    {
+      "id": "P5",
+      "name": "Script Include and GlideAjax Server-Side Invocation",
+      "art_tests": ["P5 — ServiceNow Script Include and GlideAjax Execution (sys_script_include + xmlhttp.do)"],
+      "drop_subdir": "telemetry/P5",
+      "tables_to_export": [
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Verify syslog_transaction.type for /xmlhttp.do and whether sysparm_processor/sysparm_name remain in url."
+    },
+    {
+      "id": "P6",
+      "name": "Custom HTTP Endpoint Script Execution",
+      "art_tests": [
+        "P6a — ServiceNow Scripted REST API Execution (sys_ws_definition / sys_ws_operation)",
+        "P6b — ServiceNow Legacy Scripted Processor Execution (sys_processor)"
+      ],
+      "drop_subdir": "telemetry/P6",
+      "tables_to_export": [
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Verify whether legacy sys_processor creation and /{path}.do invocation are still permitted on Brazil."
+    },
+    {
+      "id": "P7",
+      "name": "Server-Side UI Action Execution",
+      "art_tests": ["P7 — ServiceNow Server-Side UI Action Execution (sys_ui_action)"],
+      "drop_subdir": "telemetry/P7",
+      "tables_to_export": [
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Manual UI test. Check whether sys_action appears in syslog_transaction.url and test ui_action_admin role boundary."
+    },
+    {
+      "id": "P8",
+      "name": "Service Portal Widget Server Script Execution",
+      "art_tests": ["P8 — ServiceNow Service Portal Widget Server Script Execution (sp_widget)"],
+      "drop_subdir": "telemetry/P8",
+      "tables_to_export": [
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Non-public synthetic widget invoked via /api/now/sp/widget/{sys_id}."
+    },
+    {
+      "id": "P9",
+      "name": "Workflow Studio / Flow Designer Script Step Execution",
+      "art_tests": ["P9 — ServiceNow Flow Designer / Workflow Studio Script Step Execution"],
+      "drop_subdir": "telemetry/P9",
+      "tables_to_export": [
+        "sys_flow_context",
+        "sys_flow_log",
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Manual Workflow Studio test; prefer delegated action_designer test user to validate non-admin escalation vector."
+    },
+    {
+      "id": "P10",
+      "name": "Event-Driven Script Action Execution",
+      "art_tests": ["P10 — ServiceNow Event Script Action Execution (sysevent_script_action)"],
+      "drop_subdir": "telemetry/P10",
+      "tables_to_export": [
+        "sysevent",
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Check whether async event processing writes syslog_transaction (type=scheduler)."
+    },
+    {
+      "id": "P11",
+      "name": "Import Set Transform Map Script Execution",
+      "art_tests": ["P11 — ServiceNow Import Set Transform Map Script Execution (sys_transform_map)"],
+      "drop_subdir": "telemetry/P11",
+      "tables_to_export": [
+        "sys_import_set",
+        "sys_import_set_run",
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Requires now/import REST API Access Policy. Test with import_admin/import_transformer if available."
+    },
+    {
+      "id": "P12",
+      "name": "Delegated Service Catalog and User Criteria Script Execution",
+      "art_tests": [
+        "P12a — ServiceNow Advanced User Criteria Script Execution (user_criteria)",
+        "P12b — ServiceNow Service Catalog Record Producer Script Execution (sc_cat_item_producer)"
+      ],
+      "drop_subdir": "telemetry/P12",
+      "tables_to_export": [
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit",
+        "syslog_transaction",
+        "syslog"
+      ],
+      "notes": "Requires sn_sc/servicecatalog REST API Access Policy. Test with catalog_admin/user_criteria_admin if available."
+    },
+    {
+      "id": "P13",
+      "name": "Indirect Dynamic Expression and Encoded-Query javascript: Filter Evaluation",
+      "art_tests": [
+        "P13a — ServiceNow Encoded Query javascript: Filter Evaluation",
+        "P13b — ServiceNow Dynamic Filter Option Script Evaluation (sys_filter_option_dynamic)"
+      ],
+      "drop_subdir": "telemetry/P13",
+      "tables_to_export": [
+        "syslog_transaction",
+        "syslog",
+        "sys_update_xml",
+        "sys_update_version",
+        "sys_audit"
+      ],
+      "notes": "Also inspect localhost_log for Guarded Script Evaluator / sandbox block messages and compare incident vs denylisted kb_knowledge."
+    }
+  ]
+}

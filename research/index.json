@@ -46,6 +46,60 @@
         "J": ["P11"]
       },
       "atomics": ["atomics/T1213/T1213.yaml"]
+    },
+    {
+      "id": "TRR6AEB22",
+      "title": "Server-Side Script Execution (ServiceNow)",
+      "platform": "snow",
+      "external_ids": ["T1059.007"],
+      "tactics": ["Execution"],
+      "status": "assembled",
+      "candidates": [
+        "P1",
+        "P2",
+        "P3",
+        "P4",
+        "P5",
+        "P6",
+        "P7",
+        "P8",
+        "P9",
+        "P10",
+        "P11",
+        "P12",
+        "P13"
+      ],
+      "procedures": {
+        "A": "Ad-Hoc Background Script Execution",
+        "B": "Stored Fix Script Execution",
+        "C": "System Scheduler Script Execution",
+        "D": "Database-Triggered Business Rule Execution",
+        "E": "Script Include and GlideAjax Invocation",
+        "F": "Scripted REST API Endpoint Execution",
+        "G": "Server-Side UI Action Execution",
+        "H": "Service Portal Widget Server Script Execution",
+        "I": "Workflow Studio Script Step Execution",
+        "J": "Event-Driven Script Action Execution",
+        "K": "Import Set Transform Map Script Execution",
+        "L": "Service Catalog and User Criteria Script Execution",
+        "M": "Sandboxed Query and Dynamic Filter Expression Evaluation"
+      },
+      "candidate_map": {
+        "A": ["P1"],
+        "B": ["P2"],
+        "C": ["P3a", "P3b"],
+        "D": ["P4"],
+        "E": ["P5"],
+        "F": ["P6a"],
+        "G": ["P7"],
+        "H": ["P8"],
+        "I": ["P9"],
+        "J": ["P10"],
+        "K": ["P11"],
+        "L": ["P12a", "P12b"],
+        "M": ["P13a", "P13b"]
+      },
+      "atomics": ["atomics/T1059.007/T1059.007.yaml"]
     }
   ]
 }
