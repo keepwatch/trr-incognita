@@ -23,6 +23,13 @@ RESEARCH = os.path.join(REPO, "research")
 ATOMICS = os.path.join(REPO, "atomics")
 UPSTREAM = os.path.join(REPO, "upstream")
 
+DEFAULT_REPO_URL = "https://github.com/keepwatch/trr-incognita"
+DEFAULT_REPO_BRANCH = "main"
+REF_DEF_RE = re.compile(r"^(\s*\[[^\]]+\]:\s*)(\S+)(.*)$")
+FENCE_RE = re.compile(r"^\s*```")
+EXTERNAL_URL_RE = re.compile(r"^(?:https?|ftp)://|^mailto:", re.IGNORECASE)
+INLINE_PARENT_LINK_RE = re.compile(r"(?<!!)\[[^\]]+\]\(\s*\.\./[^)]+\)")
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from render_ddm import find_chrome, render as render_ddm  # noqa: E402
 
@@ -38,7 +45,79 @@ def remap_trr_text(text, trr_id):
     return text
 
 
-def stage_trr(entry, platforms):
+def rewrite_repo_links(
+    text,
+    src_dir,
+    trr_id,
+    repo_url=DEFAULT_REPO_URL,
+    repo_branch=DEFAULT_REPO_BRANCH,
+):
+    """Rewrite local repo-relative reference links to trr-incognita URLs."""
+    out_lines = []
+    rewritten = 0
+    in_fence = False
+    base_url = repo_url.rstrip("/")
+
+    for lineno, line in enumerate(text.splitlines(), 1):
+        if FENCE_RE.match(line):
+            in_fence = not in_fence
+            out_lines.append(remap_trr_text(line, trr_id))
+            continue
+
+        if in_fence:
+            out_lines.append(remap_trr_text(line, trr_id))
+            continue
+
+        m = REF_DEF_RE.match(line)
+        if m:
+            prefix, target, suffix = m.groups()
+            if not target or target.startswith("#") or EXTERNAL_URL_RE.match(target):
+                out_lines.append(remap_trr_text(line, trr_id))
+                continue
+
+            if "#" in target:
+                raw_path, frag = target.split("#", 1)
+                fragment = "#" + frag
+            else:
+                raw_path, fragment = target, ""
+
+            if not raw_path:
+                out_lines.append(remap_trr_text(line, trr_id))
+                continue
+
+            abs_target = os.path.normpath(os.path.join(src_dir, raw_path))
+            rel_to_src = os.path.relpath(abs_target, src_dir).replace("\\", "/")
+
+            if (
+                rel_to_src == "README.md"
+                or rel_to_src.startswith("ddms/")
+                or rel_to_src.startswith("images/")
+            ):
+                out_lines.append(remap_trr_text(line, trr_id))
+                continue
+
+            if os.path.commonpath([REPO, abs_target]) == REPO:
+                rel_to_repo = os.path.relpath(abs_target, REPO).replace("\\", "/")
+                kind = "tree" if os.path.isdir(abs_target) else "blob"
+                new_target = f"{base_url}/{kind}/{repo_branch}/{rel_to_repo}{fragment}"
+                out_lines.append(f"{remap_trr_text(prefix, trr_id)}{new_target}{remap_trr_text(suffix, trr_id)}")
+                rewritten += 1
+                continue
+
+            out_lines.append(remap_trr_text(line, trr_id))
+            continue
+
+        if INLINE_PARENT_LINK_RE.search(line):
+            print(f"[WARN] Line {lineno}: inline '../' link found in prose; consider converting to a reference-style link.")
+        out_lines.append(remap_trr_text(line, trr_id))
+
+    result = "\n".join(out_lines)
+    if text.endswith("\n"):
+        result += "\n"
+    return result, rewritten
+
+
+def stage_trr(entry, platforms, repo_url=DEFAULT_REPO_URL, repo_branch=DEFAULT_REPO_BRANCH):
     trr_id = entry["id"].upper()
     plat = entry["platform"].lower()
     src_dir = os.path.join(RESEARCH, trr_id.lower(), plat)
@@ -56,7 +135,15 @@ def stage_trr(entry, platforms):
     # Copy & remap README.md
     with open(readme_src, encoding="utf-8") as fh:
         readme_text = fh.read()
-    readme_remapped = remap_trr_text(readme_text, trr_id)
+    readme_remapped, rewritten_links = rewrite_repo_links(
+        readme_text,
+        src_dir,
+        trr_id,
+        repo_url=repo_url,
+        repo_branch=repo_branch,
+    )
+    if rewritten_links:
+        print(f"[OK]   Rewrote {rewritten_links} local repo link(s) to {repo_url.rstrip('/')} ({repo_branch}).")
     # Remove any local-only Status row if present
     readme_remapped = re.sub(r"^\|\s*Status\s*\|.*\|\r?\n", "", readme_remapped, flags=re.MULTILINE)
     dst_readme = os.path.join(dst_dir, "README.md")
@@ -193,6 +280,16 @@ def main():
         action="store_true",
         help="Preserve auto_generated_guid entries in staged ART YAML",
     )
+    ap.add_argument(
+        "--repo-url",
+        default=DEFAULT_REPO_URL,
+        help=f"Source repo URL for rewritten local links (default: {DEFAULT_REPO_URL})",
+    )
+    ap.add_argument(
+        "--repo-branch",
+        default=DEFAULT_REPO_BRANCH,
+        help=f"Source repo branch for rewritten local links (default: {DEFAULT_REPO_BRANCH})",
+    )
     args = ap.parse_args()
 
     idx = load_json(os.path.join(RESEARCH, "index.json"))
@@ -205,7 +302,7 @@ def main():
     for entry in matches:
         print(f"=== Staging {entry['id']} ({entry['platform']}) ===")
         if not args.art_only:
-            stage_trr(entry, platforms)
+            stage_trr(entry, platforms, repo_url=args.repo_url, repo_branch=args.repo_branch)
         stage_atomics(entry, keep_guids=args.keep_guids)
 
     print("\nDone. Review files under upstream/ and follow UPSTREAM.md to submit PRs.")

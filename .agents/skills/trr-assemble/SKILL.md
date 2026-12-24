@@ -35,7 +35,7 @@ Decide the canonical procedure set (`TRR<6HEX>.<PLAT>.A`, `B`, `C`, ...):
 Author one Arrows.app JSON file per canonical procedure under `research/trr<6hex>/<platform>/ddms/trr<6hex>_<plat>_<letter>.json` (starting from `research/templates/ddm-template.json`):
 - Apply the **Inclusion Test** to every node: **Essential** + **Immutable** + **Observable**. Drop optional prep steps and attacker-controlled tangential details.
 - Name nodes as generic **Action Object** verbs (e.g., `Authenticate Session`, `Query Table Records`, `Stream Attachment Chunks`).
-- Attach observed telemetry sources as node pill `labels` and exact observable properties as short `key: value` `properties`. Note unlogged operations explicitly.
+- Attach observed telemetry sources as node pill `labels` and only concise, detection-relevant immutable attributes as `properties` (omit generic metrics like `output_length` unless a specific value is a detection signal). Mark unlogged operations with `labels: ["No Native Telemetry"]` and `properties: {}` — do not list absent data sources on the node. See [`docs/TRR-STYLE-GUIDE.md`](../../../docs/TRR-STYLE-GUIDE.md).
 - Choose **Master DDM** (shared graph with `#f44e3b` red arrows highlighting the active procedure) when procedures share most operations, or **Separate DDMs** when execution paths are largely independent.
 - Render PNGs beside each JSON:
   ```bash
@@ -46,7 +46,7 @@ Author one Arrows.app JSON file per canonical procedure under `research/trr<6hex
 Write `research/trr<6hex>/<platform>/README.md` from `research/templates/TRR-TEMPLATE.md`:
 - Keep prose concise, technical, and **discipline-neutral** (facts and mechanics only—no SIEM queries, thresholds, or playbooks).
 - Follow TIRED Labs structure (`Metadata`, optional `Scope Statement`, `Technique Overview`, `Technical Background`, `Procedures`, `Available Emulation Tests`, `References`).
-- Follow `TRR-STYLE-GUIDE.md` conventions: 80-character wrapped prose, reference-style links (`[text][ref]`), `-` bullets, sequential `1. 2. 3.` lists, lowercase underscore asset filenames.
+- Follow [`docs/TRR-STYLE-GUIDE.md`](../../../docs/TRR-STYLE-GUIDE.md) conventions: 80-character wrapped prose, reference-style links (`[text][ref]`), `-` bullets, sequential `1. 2. 3.` lists, lowercase underscore asset filenames, single-source-of-truth links to central platform/controls docs, and a `### Telemetry Coverage Summary` matrix at the end of `## Procedures` instead of negative telemetry prose.
 - Link every canonical procedure in `## Available Emulation Tests` to its paired ART test(s).
 
 ### 5. Lint, Index & Stage Upstream

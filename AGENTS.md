@@ -34,7 +34,7 @@ Follow these invariants rather than treating any template as a rigid script:
   - `tested` — Telemetry collected in `telemetry/` and analyzed in `worklog/telemetry-analysis.md`.
   - `assembled` — Canonical procedures finalized, DDMs rendered, `README.md` written and passing `tools/trr_lint.py`.
   - `staged` — Upstream bundles generated via `tools/stage_upstream.py` and verified.
-- **Formatting enforcement**: Do not guess at TIRED Labs style rules—run `tools/trr_lint.py` and `tools/art_lint.py`.
+- **Style guide & formatting enforcement**: Follow [`docs/TRR-STYLE-GUIDE.md`](docs/TRR-STYLE-GUIDE.md) for single-source-of-truth linking, DDM minimalism, cross-TRR references, and Telemetry Coverage Summary tables. Do not guess at TIRED Labs style rules—run `tools/trr_lint.py` and `tools/art_lint.py`.
 
 ## Commands
 

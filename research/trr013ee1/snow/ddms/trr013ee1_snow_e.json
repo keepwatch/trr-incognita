@@ -27,8 +27,8 @@
         "REST API Access Policy"
       ],
       "properties": {
-        "auth": "x-sn-apikey / Cookie / guest (public=true)",
-        "api_path": "now/sp"
+        "api_path": "now/sp",
+        "auth": "API Key / Cookie / guest"
       },
       "style": {
         "border-color": "#0062b1",
@@ -49,8 +49,8 @@
       ],
       "properties": {
         "type": "rest",
-        "url": "/api/now/sp/page?id=list&table=... (kept)",
-        "syslog": "ServletErrorListener (if no portalId)"
+        "url": "/api/now/sp/{page|widget}",
+        "syslog": "ServletErrorListener (no portalId)"
       },
       "style": {
         "border-color": "#0062b1",
@@ -66,12 +66,9 @@
       },
       "caption": "Run Widget Server Script",
       "labels": [
-        "Unlogged Query Details"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "engine": "GlideRecord / GlideRecordSecure",
-        "kb_use": "0 rows"
-      },
+      "properties": {},
       "style": {
         "border-color": "#9f9f9f",
         "node-color": "#f5f5f5",
@@ -86,11 +83,9 @@
       },
       "caption": "Return Rendered JSON",
       "labels": [
-        "Unlogged Payload"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "data": "serialized widget records"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",

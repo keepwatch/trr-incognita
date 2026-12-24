@@ -24,11 +24,10 @@
       },
       "caption": "Authenticate UI Session",
       "labels": [
-        "Session Cookie / Basic"
+        "Session / Basic Auth"
       ],
       "properties": {
-        "x-sn-apikey": "rejected (401)",
-        "bypasses": "REST API Access Policies"
+        "auth": "Cookie / Basic"
       },
       "style": {
         "border-color": "#0062b1",
@@ -47,7 +46,7 @@
         "syslog_transaction"
       ],
       "properties": {
-        "type": "json (?JSONv2) | export (?CSV/?XML)",
+        "type": "json | export",
         "url": "/{table}_list.do",
         "query_params": "stripped"
       },
@@ -65,13 +64,9 @@
       },
       "caption": "Serialize Table Rows",
       "labels": [
-        "Unlogged Export Audit"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "sys_export_set_log": "0 rows",
-        "kb_use": "bypassed",
-        "sys_audit": "0 rows"
-      },
+      "properties": {},
       "style": {
         "border-color": "#9f9f9f",
         "node-color": "#f5f5f5",
@@ -86,11 +81,9 @@
       },
       "caption": "Stream Export File",
       "labels": [
-        "Unlogged Payload"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "format": "JSON / CSV / XML"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",

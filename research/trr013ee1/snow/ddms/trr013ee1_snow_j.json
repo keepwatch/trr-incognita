@@ -22,13 +22,12 @@
         "x": 0,
         "y": 0
       },
-      "caption": "Authenticate Admin Session",
+      "caption": "Execute Server-Side Script",
       "labels": [
-        "Interactive Session + CSRF"
+        "Script Execution TRR (TBD)"
       ],
       "properties": {
-        "role": "admin",
-        "x-sn-apikey": "not accepted"
+        "ref": "dedicated script-execution TRR"
       },
       "style": {
         "border-color": "#0062b1",
@@ -39,63 +38,35 @@
     {
       "id": "n1",
       "position": {
-        "x": 400,
+        "x": 440,
         "y": 0
       },
-      "caption": "Submit Background Script",
+      "caption": "Query Table via GlideRecord",
       "labels": [
-        "syslog_transaction"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "type": "other",
-        "url": "/sys.scripts.do?...&script=<full code>",
-        "sysparm_ck": "redacted"
-      },
+      "properties": {},
       "style": {
-        "border-color": "#0062b1",
-        "node-color": "#fff2a8",
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
         "outside-position": "bottom"
       }
     },
     {
       "id": "n2",
       "position": {
-        "x": 840,
+        "x": 880,
         "y": 0
       },
-      "caption": "Execute GlideRecord Script",
+      "caption": "Return or Stage Records",
       "labels": [
-        "syslog",
-        "sys_script_execution_history"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "source": "ScriptBackgroundCheck (full script)",
-        "history": "script + result + transaction",
-        "bypasses": "table ACLs & kb_use"
-      },
-      "style": {
-        "border-color": "#0062b1",
-        "node-color": "#fff2a8",
-        "outside-position": "top"
-      }
-    },
-    {
-      "id": "n3",
-      "position": {
-        "x": 1280,
-        "y": 0
-      },
-      "caption": "Return Script Output",
-      "labels": [
-        "syslog"
-      ],
-      "properties": {
-        "source": "*** Script (if gs.info/print)"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",
-        "outside-position": "bottom"
+        "outside-position": "top"
       }
     }
   ],
@@ -104,7 +75,7 @@
       "id": "r0",
       "fromId": "n0",
       "toId": "n1",
-      "type": "POST /sys.scripts.do",
+      "type": "GlideRecord query",
       "properties": {},
       "style": {}
     },
@@ -112,15 +83,7 @@
       "id": "r1",
       "fromId": "n1",
       "toId": "n2",
-      "type": "run Rhino JS",
-      "properties": {},
-      "style": {}
-    },
-    {
-      "id": "r2",
-      "fromId": "n2",
-      "toId": "n3",
-      "type": "write output",
+      "type": "ACL bypassed",
       "properties": {},
       "style": {}
     }

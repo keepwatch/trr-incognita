@@ -19,7 +19,7 @@ The highest-leverage defensive strategy is therefore **preventive hardening pair
 | **GraphQL API** (`TRR013EE1.SNOW.C`, `TRR22BC53.SNOW.F`, `/api/now/graphql`) | Hides queried tables, fields, and `queryConditions` predicates inside unlogged POST JSON bodies; **zero GraphQL log tables exist in the database** and `glide.graphql.debug=true` writes only to per-node JVM `localhost_log` files. | Restrict `now/graphql` via `sys_api_access_policy`, keep schema introspection disabled (`glide.graphql.introspection_enabled=false` and `glide.graphql.glide_record_schema.introspection_enabled=false`), tighten table/schema ACLs (`sys_graphql_schema`), and inspect GraphQL POST bodies at an external API gateway or stream JVM node logs via **Log Export Service (LES)**. |
 | **Credential Stores over REST Table API** (`TRR22BC53.SNOW.C`, `discovery_credentials`, `sys_auth_profile_basic`, `oauth_entity`, `api_key_credentials`) | Empirically, `admin` REST Table API reads **transparently decrypt `Password2` fields to cleartext** in JSON `value` with zero KMF denial, zero `syslog` entry, and zero `sys_audit` read log. | Bind `admin` and `credential_admin` API keys to table-scoped **REST API Access Policies** (`apply_all_tables=false`) excluding credential stores unless an integration strictly requires them; enforce IP pinning (`ip_access`) and MFA/JIT elevation on `admin` accounts; audit `oauth_entity` read ACLs to ensure `client_secret` remains field-protected. |
 | **Raw `sys_attachment_doc` Table API** (`TRR013EE1.SNOW.A`) | Empirically readable by low-privilege `itil` users on Brazil; reconstructs attachment binaries while bypassing `sysevent` (`attachment.read`) and stripping target `sys_id` from `syslog_transaction.url`. | Add a table-scoped **REST API Access Policy** or Read ACL denying direct `sys_attachment_doc` Table API access for interactive human roles (allowing only `admin` or dedicated archival service accounts), forcing normal file downloads through audited attachment paths. |
-| **Direct SOAP Web Services** (`TRR013EE1.SNOW.H`, `/{table}.do?SOAP`) | Bypasses `/api/now/*` REST API Access Policies and empirically accepts stolen browser session cookies (`JSESSIONID`) without Basic Auth or WS-Security. | Configure **SOAP API Access Policies** (`sys_soap_api_access_policy`), strip `soap_query` from human/interactive user roles, and set `glide.soap.require_ws_security = true` (or disable Direct Web Services on tables where legacy SOAP/ODBC is unused). |
+| **Direct SOAP Web Services** (`TRR013EE1.SNOW.H`, `/{table}.do?SOAP`) | Bypasses `/api/now/*` REST API Access Policies and empirically accepts stolen browser session cookies (`JSESSIONID`) without Basic Auth or WS-Security. | Configure **SOAP API Access Policies** (`sys_soap_api_access_policy`), strip `soap_query` from human/interactive user roles, and set `glide.soap.require_ws_security = true` (or disable Direct Web Services on tables where legacy SOAP/ODBC is unused). Note: opt-in `glide.processor.debug.SOAPProcessor=true` writes complete incoming SOAP XML envelopes directly to `syslog` (`source=SOAPProcessor`, `sys_created_by=<user>`). |
 | **Public Service Portal Widgets** (`TRR013EE1.SNOW.E`, `/api/now/sp/*`) | Widgets with `public=true` (such as `widget-simple-list`) accept unauthenticated `guest` requests; widgets using `GlideRecord` bypass table ACLs. | Audit `sp_widget` for `public=true`, set `public=false` wherever unauthenticated access is unnecessary, and enforce `GlideRecordSecure` instead of `GlideRecord` in custom widget server scripts. |
 | **Background Scripts** (`TRR013EE1.SNOW.J`, `TRR22BC53.SNOW.D`, `/sys.scripts.do`) | Bypasses table ACLs via server-side `GlideRecord`. On Brazil, KMF blocks `getDecryptedValue()` by default (`KB1112530`) and `GlideEncrypter` throws `SecurityException` (`KB1320986`), but cleartext tables remain exposed. | Minimize permanent `admin` membership, require break-glass / JIT elevation for script execution, avoid approving broad `sys_kmf_crypto_caller_policy` exemptions for global scripts, and ship `sys_script_execution_history` and `syslog` (`ScriptBackgroundCheck` + `ServletErrorListener` KMF denials) to your SIEM. |
 
@@ -61,7 +61,7 @@ Auditing all 155 default tables on Brazil shows that **~144 tables** are HR, Emp
 | **`sys_audit`** *(optional: `sys_history_line`, `sys_history_set`)* | Reconnaissance against historical field values (e.g., hunting old passwords in `oldvalueLIKE...` or checking whether an attacker is inspecting audit coverage) | Table name, `tablename`, `fieldname`, `documentkey`, `sysparm_fields`, `sysparm_limit`, operators, allowlisted security keywords | **Always scrub/hash** `oldvalue` / `newvalue` literals outside the security-keyword allowlist and any PII/high-entropy strings |
 
 > **Keep IN `glide.parameter.dump.table_denylist` (~144 tables)**: Leave all `sn_hr_core_*`, `sn_hr_er_*`, `sn_hr_ef_*`, `sn_hr_le_*`, `sn_hr_integrations_*`, `sn_employee_profile`, `sn_cd_*`, `sn_ca_*`, `asmt_*`, `live_message`, `chat_queue_entry`, `sys_cs_conversation`, and `sys_cs_message` tables on the denylist.
-> **Note on `glide.rest.debug=true`**: Enabling `glide.rest.debug=true` does **not** bypass `glide.parameter.dump.table_denylist` inside `syslog_transaction` or `syslog`; verbose REST debug output goes exclusively to per-node JVM `localhost_log` files.
+> **Note on `glide.rest.debug`, `glide.graphql.debug`, and `glide.sp.debug`**: Enabling all three simultaneously on ServiceNow Brazil produced **zero** additional REST, Batch, GraphQL, Service Portal, or Attachment debug entries in database tables (`syslog`, `syslog_transaction`, `sysevent`) and does **not** bypass `glide.parameter.dump.table_denylist`. Verbose debug output goes exclusively to per-node JVM `localhost_log` files.
 
 ### B. Example Log-Processing Pipeline Transformation (Cribl / Vector / Logstash)
 
@@ -132,6 +132,29 @@ Making it impossible to pull thousands of records or dozens of attachments in a 
 
 ---
 
-## 5. Pair Hardening with Privacy-Preserving Telemetry
+## 5. Detecting and Preventing Hijacked Browser Session Cookies (`JSESSIONID`)
+
+Because ServiceNow legacy endpoints (such as Direct SOAP `/{table}.do?SOAP`, URL export processors `/{table}_list.do`, and `/sys_attachment.do`) accept an authenticated browser `JSESSIONID` cookie directly, detecting cookie replay is high-value across techniques.
+
+### A. Native `syslog_transaction` Session Correlation
+- Empirically on Brazil, `syslog_transaction` records **`session`** (the Java `JSESSIONID` identifier) alongside `remote_ip`, `sys_created_by`, `url`, and `type`.
+- **Group by `session`, not `sys_created_by`**: Users legitimately maintain multiple concurrent sessions across devices or VPNs, whereas a single `JSESSIONID` should stay bound to one client context. High-signal anomalies for a given `session` include:
+  - Multiple distinct `remote_ip` addresses or ASNs/geographies used simultaneously or in rapid succession (impossible travel / dual-client replay).
+  - Sudden transaction-type pivots within a browser session—for example, moving from `type=form` UI browsing directly to `type=soap`, `type=export`, `type=json`, or scripted `type=rest` sweeps.
+  - `[?]` Sudden `user_agent` string shifts on the same `session` (verify whether `user_agent` is populated by default on your target release / Brazil PDI before alerting on it).
+- Cross-reference initial login IP and session lifecycle via `sysevent` (`name=login`), `sys_user_login_history`, and active records in `sys_user_session`.
+
+### B. TLS / Client Fingerprinting (`JA4` / `JA4H`) at an Edge Proxy or WAF
+- ServiceNow does **not** natively record TLS client fingerprints (`JA3`/`JA4`) or HTTP header fingerprints (`JA4H`) in `syslog_transaction`.
+- Placing a TLS-terminating WAF or reverse proxy (for example, Cloudflare, Akamai, AWS WAF, or Envoy) in front of the instance to log **`JA4`/`JA4H`** alongside a **keyed hash of `JSESSIONID`** (never plaintext session cookies) — or correlating proxy logs with `syslog_transaction` via timestamp, `remote_ip`, and `url` — immediately exposes cookie replay whenever a browser cookie is reused from `curl`, Python, PowerShell, or a different browser/OS, even if the attacker spoofs `User-Agent` or routes through a residential proxy.
+
+### C. Preventive Controls
+- Enable **Adaptive Authentication Session Validation Context (SVC)** to continuously re-evaluate IP/network context during an active session rather than only at initial login.
+- Restrict privileged and admin accounts using **IP Address Access Control (`ip_access`)** so stolen cookies cannot be replayed from off-network infrastructure.
+- Set **`enforce_for_interactive_session = true`** on REST and SOAP API Access Policies where browser sessions do not require direct API access.
+
+---
+
+## 6. Pair Hardening with Privacy-Preserving Telemetry
 
 See [`INGESTION.md`](INGESTION.md) for the companion logging guidance: ingest `syslog_transaction`, `ts_query`, `sysevent`, `syslog`, `sys_script_execution_history`, `sys_audit`, and **`sys_rate_limit_violations`**, and prefer field-level PII/secret redaction or keyed hashing in your log pipeline over relying solely on ServiceNow's whole-table `glide.parameter.dump.table_denylist`.

@@ -58,8 +58,11 @@ structurally indistinguishable from normal operational access.
 
 ### Repository Data Architecture
 
-ServiceNow stores enterprise data inside a relational database exposed through
-tables identified by unique 32-character `sys_id` values:
+ServiceNow stores enterprise data inside a relational database organized into
+named tables (such as `kb_knowledge` and `incident`). Each individual **record
+(row)** inside a table is uniquely identified by a 32-character hexadecimal
+`sys_id` primary key (GUID), which APIs and URL processors use to address
+specific records and attachments:
 
 - **Structured tables**: Knowledge articles (`kb_knowledge`), IT and security
   tickets (`incident`, `task`, `sc_req_item`, `sn_si_incident`), HR cases
@@ -78,8 +81,14 @@ invoked:
 
 - **Table and Field Access Control Lists (`sys_security_acl`)**: Evaluated for
   UI requests, REST Table API, Batch API, GraphQL, URL processors, and Direct
-  SOAP web services. Server-side scripts using `GlideRecord` bypass ACL
-  evaluation, whereas `GlideRecordSecure` enforces it.
+  SOAP web services. Server-side scripts query tables using `GlideRecord`
+  (ServiceNow's server-side JavaScript ORM class), which runs in system context
+  and bypasses ACL evaluation—widely used by backend automation (Business Rules,
+  scheduled jobs, integrations) that must access records outside a caller's
+  privileges. `GlideRecordSecure` is the ACL-enforcing subclass intended for
+  user-facing server scripts (such as Service Portal widgets). See the
+  [ServiceNow platform reference][snow-platform] for additional architecture
+  context.
 - **REST API Access Policies (`sys_api_access_policy`)**: Govern `/api/*`
   REST endpoints and bind Inbound Authentication Profiles. Token-based
   authentication (`x-sn-apikey`) cannot be attached to the Global REST API
@@ -93,71 +102,31 @@ invoked:
   unauthenticated requests as `guest` unless restricted by server-script logic
   or ACLs.
 
-### Native Telemetry Surfaces
+### Collection-Specific Telemetry Behavior
 
-ServiceNow exposes several native tables relevant to data collection activity:
+Platform-wide telemetry schemas, `glide.parameter.dump.table_denylist` anatomy,
+opt-in JVM debug flags (`glide.rest.debug`, `glide.graphql.debug`,
+`glide.sp.debug`), and SIEM ingestion guidance are maintained centrally in
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive],
+[`INGESTION.md`][snow-ingestion], and the
+[ServiceNow platform reference][snow-platform]. This report documents only
+collection-specific telemetry behavior validated for `T1213`:
 
-- **`syslog_transaction`**: Records inbound HTTP transactions (`url`,
-  `sys_created_by`, `remote_ip`, `type`, `output_length`, `response_time`,
-  `session`). Distinct execution surfaces emit distinct `type` values (`rest`,
-  `batch_rest`, `json`, `export`, `soap`, `form`, `other`). JSON and XML
-  request bodies are not recorded. Query strings are stripped from `url` for
-  tables listed in the default `glide.parameter.dump.table_denylist` property
-  (approximately 140 sensitive tables including `kb_knowledge`,
-  `sys_attachment`, `sys_attachment_doc`, `sys_user`, `discovery_credentials`,
-  and `sn_hr_core_*`), whereas non-denylisted tables (verified with `incident`)
-  retain full query strings. Legacy `/sys_attachment.do` downloads do not write
-  `syslog_transaction` records.
-- **`sysevent`**: Asynchronous platform event queue (`name`, `table`,
-  `instance`, `parm1`, `parm2`, `user_name`). Records `attachment.read` for
-  legacy `/sys_attachment.do` downloads, but does not emit `attachment.read`
-  for REST Attachment API (`/api/now/attachment/{id}/file`) or direct
+- **`syslog_transaction.type` discrimination**: Distinct collection interfaces
+  emit distinct `type` values (`rest`, `batch_rest`, `json`, `export`, `soap`,
+  `form`, `other`). Legacy `/sys_attachment.do` downloads omit
+  `syslog_transaction` records altogether.
+- **`sysevent` (`attachment.read`) asymmetry**: `sysevent` records
+  `attachment.read` (`table`, `instance`, `parm1`, `parm2`, `user_name`) for
+  legacy `/sys_attachment.do` downloads, but does not emit `attachment.read` for
+  REST Attachment API (`/api/now/attachment/{id}/file`) or direct
   `sys_attachment_doc` Table API reads under default configuration.
-- **`kb_use` and `ts_query_kb`**: Knowledge Management view and Zing search
-  logs. Direct Table API, Batch API, GraphQL, URL export processors, SOAP, and
-  server-side `GlideRecord` scripts bypass both tables.
-- **`sys_audit`**: Write-only field-level audit table. Stateless record reads
-  and attachment downloads produce zero `sys_audit` entries; write-backed
-  staging objects such as `sys_report` records generate `sys_audit` rows.
-- **`syslog` and `sys_script_execution_history`**: Record privileged background
-  script execution (`sys.scripts.do`), including the full submitted script body
-  (`source=ScriptBackgroundCheck` in `syslog`, plus `script`, `result`, and
-  `transaction` reference in `sys_script_execution_history`).
-
-### Default vs. Opt-In Telemetry Behavior
-
-ServiceNow also provides opt-in diagnostic properties and configuration
-controls whose empirical behavior on Brazil differs sharply between database
-tables (`syslog`, `syslog_transaction`, `sysevent`) and per-node JVM logs
-(`localhost_log`):
-
-- **`glide.parameter.dump.table_denylist`**: Governs whether inbound URL query
-  strings and form-encoded `POST` parameters are redacted from
-  `syslog_transaction.url` (`List of tables, comma separated, to be redacted
-  when logging`). By default, roughly 140 sensitive tables (`kb_knowledge`,
-  `sys_attachment_doc`, `sys_user`, `discovery_credentials`, `sn_hr_core_*`)
-  are denylisted to prevent confidential form values and search predicates from
-  appearing in plaintext logs, whereas non-denylisted tables (such as
-  `incident`) retain full query strings (for example,
-  `/api/now/table/incident?sysparm_query=active=true&sysparm_limit=1`). Because
-  this mechanism operates as a whole-table switch rather than field-level
-  redaction or hashing in a log-processing pipeline, it simultaneously strips
-  non-sensitive structural metadata (`sysparm_fields`, `sysparm_limit`, target
-  attachment `sys_id` values, and export format flags) from the highest-value
-  repository tables.
-- **`glide.processor.debug.SOAPProcessor` (`true`)**: When enabled, writes the
-  complete incoming SOAP XML envelope—including the action (`getRecords`) and
-  query filters—directly into the database `syslog` table
-  (`source=SOAPProcessor`, `sys_created_by=<user>`). When absent or `false`
-  (default), `syslog` records nothing for SOAP calls.
-- **`glide.rest.debug`, `glide.graphql.debug`, and `glide.sp.debug` (`true`)**:
-  Empirical testing with all three enabled simultaneously produced **zero**
-  additional REST, Batch, GraphQL, Service Portal, or Attachment debug entries
-  in database tables (`syslog`, `syslog_transaction`, `sysevent`). These flags
-  write verbose traces only to per-node JVM application logs (`localhost_log`),
-  which are not queryable via standard database tables and require Application
-  Node Log access or Log Export Service (LES) streaming alongside significant
-  performance overhead.
+- **Knowledge Management log bypass**: Direct Table API, Batch API, GraphQL,
+  URL export processors, SOAP, and server-side `GlideRecord` scripts bypass
+  `kb_use` and `ts_query_kb`.
+- **Opt-in SOAP XML logging**: Enabling `glide.processor.debug.SOAPProcessor`
+  (`true`) writes complete incoming SOAP XML envelopes to `syslog`
+  (`source=SOAPProcessor`, `sys_created_by=<user>`).
 
 ### DDM Color Legend
 
@@ -165,8 +134,8 @@ All Detection Data Models in this report follow a consistent color convention:
 
 - **Blue border, yellow fill**: Primary observable operation recorded in native
   ServiceNow telemetry.
-- **Blue border, white fill**: Secondary observable authentication, policy, or
-  auxiliary operation.
+- **Blue border, white fill**: Secondary or opt-in observable operation, policy
+  boundary, or cross-TRR reference.
 - **Grey border, grey fill**: Essential operation with a confirmed native
   observability gap under default configuration.
 - **Black border, white fill**: Final collection outcome.
@@ -207,13 +176,11 @@ reconstructing attachment binaries without calling `/api/now/attachment` or
 Empirical validation confirmed that `syslog_transaction` logs `type=rest`,
 `sys_created_by`, `remote_ip`, `output_length`, and
 `url=/api/now/table/{table}`. Query-parameter visibility depends on
-`glide.parameter.dump.table_denylist`: tables on the default denylist
-(`kb_knowledge`, `sys_attachment_doc`, `sys_user`, `sn_hr_core_*`) strip
+`glide.parameter.dump.table_denylist` (see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive]): denylisted tables strip
 `sysparm_query`, `sysparm_fields`, and target attachment `sys_id` values from
-`url`, whereas non-denylisted tables (verified with `incident`) preserve the
-full query string. Enabling `glide.rest.debug` does not write REST payloads or
-stripped query strings to database tables (`syslog` or `syslog_transaction`);
-neither `kb_use`, `sysevent`, nor `sys_audit` records entries for these reads.
+`url`, whereas non-denylisted tables preserve the full query string. See the
+Telemetry Coverage Summary table below for tables that omit these reads.
 
 #### Detection Data Model
 
@@ -221,9 +188,8 @@ neither `kb_use`, `sysevent`, nor `sys_audit` records entries for these reads.
 
 The DDM highlights `syslog_transaction` (`type=rest`,
 `url=/api/now/table/{table}`) as the sole native observable chokepoint, while
-marking ACL evaluation, stripped query parameters, and response payload
-delivery as native observability gaps. Source JSON:
-[`trr013ee1_snow_a.json`][ddm-a].
+marking ACL evaluation and response payload delivery as having no native
+telemetry. Source JSON: [`trr013ee1_snow_a.json`][ddm-a].
 
 ### Procedure B: REST Batch API Encapsulated Collection (`TRR013EE1.SNOW.B`)
 
@@ -234,24 +200,29 @@ the Batch API policy (`api_path=now/batch`) and the inner REST API policy, the
 platform executes each sub-request internally and returns all responses inside
 `serviced_requests[]`.
 
-Empirical testing proved that this execution path diverges sharply from
+Empirical testing showed that this execution path diverges sharply from
 Procedure A in telemetry: ServiceNow writes a single outer
 `syslog_transaction` row with a distinct transaction type (`type=batch_rest`),
-`url=/api/now/v1/batch?`, and combined `output_length`. Zero child
-`syslog_transaction` records are emitted for the encapsulated
-`/api/now/table/{table}` queries, concealing the target table names from
-transaction URL logs. Re-testing with `glide.rest.debug=true` produced no
-additional `syslog` or `syslog_transaction` rows; inner batch sub-requests
-remain invisible in database tables and require application node-log streaming
-(LES) or an external TLS-inspecting proxy to observe.
+`url=/api/now/v1/batch?`, and combined `output_length`. Inner
+`/api/now/table/{table}` sub-requests are not recorded as child
+`syslog_transaction` rows, concealing target table names from database
+transaction logs (see [`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive] for
+opt-in debug flag behavior).
+
+To reduce Batch API exposure, lock down `api_path=now/batch` via
+`sys_api_access_policy` (with `enforce_for_interactive_session=true`), apply
+per-role `sys_rate_limit_rules`, cap `glide.rest.batch.max.inputSize` /
+`max.outputSize`, and set `glide.uxf.disable_rest_batching=true` if UXF client
+batching is unnecessary—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-batch] for full guidance.
 
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.B](ddms/trr013ee1_snow_b.png)
 
 The DDM shows `syslog_transaction` capturing only the outer `batch_rest`
-dispatch envelope (`/api/now/v1/batch?`), with the inner table sub-requests
-forming an unlogged execution gap. Source JSON:
+dispatch envelope (`/api/now/v1/batch?`), with inner table sub-requests and
+batched responses carrying no native telemetry. Source JSON:
 [`trr013ee1_snow_b.json`][ddm-b].
 
 ### Procedure C: GraphQL API Query Collection (`TRR013EE1.SNOW.C`)
@@ -264,20 +235,24 @@ table) inside the JSON request body. In testing on ServiceNow Brazil, an
 `GlideRecord_Query` using an API key bound to `now/graphql`.
 
 ServiceNow records only a generic `syslog_transaction` entry (`type=rest`,
-`url=/api/now/graphql?`, `output_length`). Neither the GraphQL query string,
-the queried table name, nor the requested field names appear in
-`syslog_transaction`, `kb_use`, or `syslog`. Re-testing with both
-`glide.graphql.debug=true` and `glide.rest.debug=true` yielded zero additional
-GraphQL records in database tables; GraphQL debug output is confined to
-per-node JVM logs (`localhost_log`).
+`url=/api/now/graphql?`). The GraphQL query string, queried table name, and
+requested field names are omitted from database tables (opt-in
+`glide.graphql.debug=true` writes AST traces with scrubbed predicates only to
+per-node `localhost_log` files).
+
+To reduce GraphQL exposure, restrict `api_path=now/graphql` via
+`sys_api_access_policy` and `sys_rate_limit_rules`, keep schema introspection
+disabled, and rely on an external API gateway or Log Export Service (LES)
+streaming of `localhost_log` for deeper query visibility—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-graphql] for details.
 
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.C](ddms/trr013ee1_snow_c.png)
 
 The DDM captures the `/api/now/graphql?` transaction node as the only native
-observable operation, while GraphQL query resolution and target table identity
-remain unlogged. Source JSON: [`trr013ee1_snow_c.json`][ddm-c].
+observable operation, while GraphQL query resolution and returned JSON have no
+native database telemetry. Source JSON: [`trr013ee1_snow_c.json`][ddm-c].
 
 ### Procedure D: Direct URL Export Processor Collection (`TRR013EE1.SNOW.D`)
 
@@ -291,8 +266,7 @@ Access Policies.
 
 Empirical validation across `?JSONv2`, `?CSV`, and `?XML` confirmed that all
 three variants strip query parameters in `syslog_transaction.url`, logging only
-`/{table}_list.do`, and produce zero entries in `sys_export_set_log`, `kb_use`,
-and `sys_audit`. Within `syslog_transaction`, `?JSONv2` emits `type=json`
+`/{table}_list.do`. Within `syslog_transaction`, `?JSONv2` emits `type=json`
 whereas `?CSV` and `?XML` emit `type=export`.
 
 #### Detection Data Model
@@ -300,8 +274,8 @@ whereas `?CSV` and `?XML` emit `type=export`.
 ![DDM for TRR013EE1.SNOW.D](ddms/trr013ee1_snow_d.png)
 
 The DDM illustrates the legacy URL processor chokepoint in `syslog_transaction`
-(`type=json` or `type=export`, `url=/{table}_list.do`) and notes the absence of
-`sys_export_set_log` and query-parameter telemetry. Source JSON:
+(`type=json` or `type=export`, `url=/{table}_list.do`), with row serialization
+and file streaming unlogged natively. Source JSON:
 [`trr013ee1_snow_d.json`][ddm-d].
 
 ### Procedure E: Service Portal Page and Widget Collection (`TRR013EE1.SNOW.E`)
@@ -326,10 +300,10 @@ endpoints without a `portalId` generates `syslog` entries from
 
 ![DDM for TRR013EE1.SNOW.E](ddms/trr013ee1_snow_e.png)
 
-The DDM shows `syslog_transaction` (with preserved query parameters) and
-auxiliary `syslog` (`ServletErrorListener`) telemetry on the Service Portal
-execution node, with internal widget script logic remaining opaque. Source
-JSON: [`trr013ee1_snow_e.json`][ddm-e].
+The DDM shows `syslog_transaction` and auxiliary `syslog`
+(`ServletErrorListener`) telemetry on the Service Portal execution node, while
+widget script execution and returned JSON have no native telemetry. Source JSON:
+[`trr013ee1_snow_e.json`][ddm-e].
 
 ### Procedure F: Attachment REST API Download (`TRR013EE1.SNOW.F`)
 
@@ -344,15 +318,15 @@ Empirical testing on ServiceNow Brazil revealed a critical asymmetry with
 Procedure G: downloading a 106,879-byte attachment through
 `/api/now/attachment/{sys_id}/file` wrote one `syslog_transaction` record
 (`type=rest`, `url=/api/now/attachment/{sys_id}/file?`, `output_length=106879`)
-and **zero** `sysevent` (`attachment.read`) or `sys_audit` records.
+without emitting `sysevent` (`attachment.read`).
 
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.F](ddms/trr013ee1_snow_f.png)
 
 The DDM highlights `syslog_transaction` as the sole observable surface for REST
-Attachment API downloads and explicitly documents the default absence of
-`sysevent` (`attachment.read`). Source JSON: [`trr013ee1_snow_f.json`][ddm-f].
+Attachment API downloads, while chunk reading and binary delivery have no native
+telemetry. Source JSON: [`trr013ee1_snow_f.json`][ddm-f].
 
 ### Procedure G: Legacy UI Attachment Processor Download (`TRR013EE1.SNOW.G`)
 
@@ -366,16 +340,16 @@ Empirical testing against the exact same attachment used in Procedure F proved
 that `/sys_attachment.do` produces the **exact inverse telemetry** of the REST
 Attachment API: ServiceNow emits a rich `sysevent` record
 (`name=attachment.read`, `table=sys_attachment`, `instance={sys_id}`,
-`parm1={file_name}`, `parm2={parent_table}`, `user_name={user}`) while writing
-**zero** rows to `syslog_transaction` and `sys_audit`.
+`parm1={file_name}`, `parm2={parent_table}`, `user_name={user}`) while omitting
+`syslog_transaction`.
 
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.G](ddms/trr013ee1_snow_g.png)
 
-The DDM marks the `/sys_attachment.do` HTTP request itself as unlogged in
-`syslog_transaction` and identifies `sysevent` (`name=attachment.read`) as the
-primary observable operation. Source JSON: [`trr013ee1_snow_g.json`][ddm-g].
+The DDM marks the `/sys_attachment.do` HTTP request as having no native
+telemetry and identifies `sysevent` (`name=attachment.read`) as the primary
+observable operation. Source JSON: [`trr013ee1_snow_g.json`][ddm-g].
 
 ### Procedure H: Direct SOAP Web Service Collection (`TRR013EE1.SNOW.H`)
 
@@ -400,8 +374,9 @@ writes the complete incoming SOAP XML envelope directly to `syslog`
 ![DDM for TRR013EE1.SNOW.H](ddms/trr013ee1_snow_h.png)
 
 The DDM captures the SOAP servlet dispatch in `syslog_transaction`
-(`type=soap`, `url=/{table}.do`) and identifies the unlogged SOAP XML request
-body as an observability gap. Source JSON: [`trr013ee1_snow_h.json`][ddm-h].
+(`type=soap`, `url=/{table}.do`) and optional `syslog` (`SOAPProcessor`)
+envelope logging, with SOAP response delivery unlogged natively. Source JSON:
+[`trr013ee1_snow_h.json`][ddm-h].
 
 ### Procedure I: Report Definition Staging and Extraction (`TRR013EE1.SNOW.I`)
 
@@ -431,36 +406,60 @@ distinguishing this staged collection path from stateless reads. Source JSON:
 
 ### Procedure J: Server-Side Scripted Table Extraction (`TRR013EE1.SNOW.J`)
 
-A privileged adversary (`admin` or delegated script-execution role) executes
-server-side JavaScript using `GlideRecord` (or `GlideSysAttachment`) via
-Background Scripts (`POST /sys.scripts.do`)—or via Fix Scripts
-(`sys_script_fix`) and Scheduled Script Executions (`sysauto_script`)—to query
-arbitrary tables directly in the Rhino/Java engine. Using `GlideRecord`
-bypasses table ACLs and `kb_use` tracking completely.
+A privileged adversary executes server-side Glide JavaScript calling
+`GlideRecord` (or `GlideSysAttachment`) to read arbitrary repository tables
+directly inside ServiceNow's Rhino/Java engine. Because ServiceNow supports
+many distinct server-side script execution paths—including Background Scripts,
+Fix Scripts, Scheduled Scripts, Business Rules, and report/encoded-query script
+filters noted in [MDSec's ServiceNow study][mdsec-snow]—those execution paths
+belong in a dedicated script-execution TRR (tracked in [`TODO.md`][repo-todo])
+rather than being duplicated here.
 
-Empirical validation of `sys.scripts.do` on ServiceNow Brazil disproved common
-assumptions that background script source code goes unlogged by default.
-Running a `GlideRecord('kb_knowledge')` query generated three rich native
-telemetry records containing the **verbatim script body**:
+What is unique to `T1213` is whether a **table read** performed by an arbitrary
+script is natively observable. Under default ServiceNow logging, the underlying
+`GlideRecord` read itself is **invisible at the table layer**: `sys_audit` is
+write-only, `GlideRecord` bypasses ACLs and `kb_use`, and internal database
+`SELECT` queries are not logged to `syslog_transaction` or `syslog`. Defenders
+can determine which tables a script accessed only **indirectly**:
 
-1. `syslog_transaction`: `type=other` and `url=/sys.scripts.do?...` carrying
-   `runscript=Run script`, a partially redacted `sysparm_ck`, and the full
-   `script=` parameter body.
-2. `syslog`: `source=ScriptBackgroundCheck` containing the executing username,
-   application node, and full verbatim script body (plus `source=*** Script`
-   for any `gs.info()` output).
-3. `sys_script_execution_history`: records `executed_by`, `started`,
-   `finished`, verbatim `script`, script `result`, and a foreign-key
-   `transaction` reference linking directly to the `syslog_transaction` record.
+1. **Upstream script-body logging**: When the invoking execution vector logs
+   the verbatim script text—as empirically verified on Brazil for
+   `/sys.scripts.do`, which logs the full script in `syslog_transaction`
+   (`type=other`), `syslog` (`source=ScriptBackgroundCheck`), and
+   `sys_script_execution_history` (`script`, `result`, `transaction`)—and the
+   table name is not dynamically constructed or obfuscated.
+2. **Interactive SQL debugging**: Session-scoped diagnostics such as `Debug
+   SQL` (`sysparm_debug=sql`) expose generated SQL queries for troubleshooting,
+   but are not a continuous production audit log.
 
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.J](ddms/trr013ee1_snow_j.png)
 
-The DDM depicts both the `syslog_transaction` submission node (`type=other`)
-and the server-side execution node emitting verbatim script telemetry to
-`syslog` (`ScriptBackgroundCheck`) and `sys_script_execution_history`. Source
-JSON: [`trr013ee1_snow_j.json`][ddm-j].
+The DDM delegates the script-execution trigger to the planned dedicated
+script-execution TRR and isolates the `T1213`-specific gap: `GlideRecord` table
+reads and output staging produce no native read telemetry. Source JSON:
+[`trr013ee1_snow_j.json`][ddm-j].
+
+### Telemetry Coverage Summary
+
+The table below summarizes which native ServiceNow database tables emit records
+for each procedure under default Brazil logging settings (`Yes` = recorded,
+`Conditional` = depends on config/inputs, `Opt-in` = requires debug property,
+`No` = no entries observed):
+
+| Procedure | `syslog_transaction` | `sysevent` | `kb_use` / `ts_query_kb` | `sys_audit` | `sys_export_set_log` | `syslog` | `sys_script_execution_history` |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| A: REST Table API | Yes (`type=rest`; params stripped if denylisted) | No | No | No | No | No | No |
+| B: REST Batch API | Yes (`type=batch_rest`; outer envelope only) | No | No | No | No | No | No |
+| C: GraphQL API | Yes (`type=rest`; query body omitted) | No | No | No | No | No | No |
+| D: URL Export Processor | Yes (`type=json` or `export`; params stripped) | No | No | No | No | No | No |
+| E: Service Portal | Yes (`type=rest`; params kept) | No | No | No | No | Conditional (`ServletErrorListener`) | No |
+| F: Attachment REST API | Yes (`type=rest`) | No | No | No | No | No | No |
+| G: Legacy `sys_attachment.do` | No | Yes (`attachment.read`) | No | No | No | No | No |
+| H: Direct SOAP | Yes (`type=soap`; body omitted) | No | No | No | No | Opt-in (`SOAPProcessor`) | No |
+| I: Report Staging | Yes (`type=rest`) | No | No | Yes (`sys_report`) | No (staging only) | No | No |
+| J: Server-Side Script | Conditional (`type=other` on `/sys.scripts.do`) | No | No | No | No | Conditional (`ScriptBackgroundCheck`) | Conditional (`/sys.scripts.do`) |
 
 ## Available Emulation Tests
 
@@ -505,6 +504,12 @@ JSON: [`trr013ee1_snow_j.json`][ddm-j].
 [snow-export]: https://docs.servicenow.com/bundle/xanadu-platform-administration/page/administer/exporting-data/concept/c_ExportingData.html
 [snow-api-policy]: https://docs.servicenow.com/bundle/xanadu-platform-security/page/integrate/inbound-rest/concept/rest-api-access-policies.html
 [art-t1213]: ../../../atomics/T1213/T1213.yaml
+[snow-platform]: ../../../docs/platforms/servicenow.md
+[snow-defensive]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md
+[snow-defensive-batch]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#1a-disabling-or-restricting-the-rest-batch-api-apinowv1batch
+[snow-defensive-graphql]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#d-closing-the-graphql-logging-gap-telemetry-enablement-guidance
+[snow-ingestion]: ../../../controls/servicenow/INGESTION.md
+[repo-todo]: ../../../docs/TODO.md
 [ddm-a]: ddms/trr013ee1_snow_a.json
 [ddm-b]: ddms/trr013ee1_snow_b.json
 [ddm-c]: ddms/trr013ee1_snow_c.json

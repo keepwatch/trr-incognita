@@ -28,9 +28,10 @@ This creates:
 
 ### What `stage_upstream.py` handles automatically
 1. Remaps local `TRR<6HEX>` / `trr<6hex>` short-GUID IDs to the mandatory `TRR0000` / `trr0000` placeholder across `README.md`, procedure IDs (`TRR0000.<PLAT>.<LETTER>`), DDM filenames, and DDM embeds.
-2. Excludes local-only staging artifacts (`worklog/`, `telemetry/`, and `research/index.json`).
-3. Re-renders DDM PNGs from the remapped JSON files (if headless Chrome/Edge is available) so stamped hashes match.
-4. Re-runs `tools/trr_lint.py` against the staged `trr0000` folder to verify TIRED Labs structure and `TRR-STYLE-GUIDE.md` rules (80-character wrapping, reference-style links, `-` bullets, sequential numbered lists, lowercase underscore asset names).
+2. Rewrites local repository-relative reference links outside `ddms/` and `images/` (such as `controls/`, `docs/`, and `atomics/`) to `https://github.com/keepwatch/trr-incognita/blob/main/...` (or `tree/` for directories; overridable with `--repo-url` and `--repo-branch`) so links remain valid in `tired-labs/techniques`.
+3. Excludes local-only staging artifacts (`worklog/`, `telemetry/`, and `research/index.json`).
+4. Re-renders DDM PNGs from the remapped JSON files (if headless Chrome/Edge is available) so stamped hashes match.
+5. Re-runs `tools/trr_lint.py` against the staged `trr0000` folder to verify TIRED Labs structure and `TRR-STYLE-GUIDE.md` rules (80-character wrapping, reference-style links, `-` bullets, sequential numbered lists, lowercase underscore asset names).
 
 ### Human checklist before opening the PR
 - Verify `Contributors` in the Metadata table lists your real name/handle.

@@ -27,8 +27,8 @@
         "REST API Access Policy"
       ],
       "properties": {
-        "auth": "x-sn-apikey / OAuth / Cookie",
-        "api_path": "now/graphql"
+        "api_path": "now/graphql",
+        "auth": "API Key / OAuth / Cookie"
       },
       "style": {
         "border-color": "#0062b1",
@@ -48,8 +48,7 @@
       ],
       "properties": {
         "type": "rest",
-        "url": "/api/now/graphql?",
-        "output_length": "response bytes"
+        "url": "/api/now/graphql?"
       },
       "style": {
         "border-color": "#0062b1",
@@ -65,12 +64,9 @@
       },
       "caption": "Resolve GlideRecord_Query",
       "labels": [
-        "Unlogged in DB (opt-in node log)"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "table_name": "absent (even w/ graphql.debug)",
-        "kb_use": "bypassed"
-      },
+      "properties": {},
       "style": {
         "border-color": "#9f9f9f",
         "node-color": "#f5f5f5",
@@ -85,11 +81,9 @@
       },
       "caption": "Return GraphQL JSON",
       "labels": [
-        "Unlogged Payload"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "data": "selected record fields"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",

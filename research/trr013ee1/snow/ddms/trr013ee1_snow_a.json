@@ -27,8 +27,8 @@
         "REST API Access Policy"
       ],
       "properties": {
-        "auth": "x-sn-apikey / OAuth / Cookie",
-        "api_path": "now/table"
+        "api_path": "now/table",
+        "auth": "API Key / OAuth / Cookie"
       },
       "style": {
         "border-color": "#0062b1",
@@ -49,8 +49,7 @@
       "properties": {
         "type": "rest",
         "url": "/api/now/table/{table}",
-        "params": "stripped if in table_denylist (kept on incident)",
-        "output_length": "response bytes"
+        "query_params": "stripped if denylisted"
       },
       "style": {
         "border-color": "#0062b1",
@@ -66,13 +65,9 @@
       },
       "caption": "Evaluate Table & Field ACLs",
       "labels": [
-        "Unlogged"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "sys_audit": "none (read-only)",
-        "kb_use": "bypassed",
-        "sysevent": "none (even on sys_attachment_doc)"
-      },
+      "properties": {},
       "style": {
         "border-color": "#9f9f9f",
         "node-color": "#f5f5f5",
@@ -87,11 +82,9 @@
       },
       "caption": "Return JSON Records",
       "labels": [
-        "Unlogged Payload"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "data": "table rows or Base64 chunks"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",
