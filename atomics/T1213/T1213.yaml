@@ -69,7 +69,7 @@ atomic_tests:
       attachment_sys_id:
         description: sys_id of a benign test attachment record in sys_attachment.
         type: string
-        default: 00000000000000000000000000000000
+        default: "00000000000000000000000000000000"
     dependency_executor_name: bash
     dependencies:
       - description: |
@@ -302,7 +302,7 @@ atomic_tests:
       attachment_sys_id:
         description: sys_id of a benign test attachment record in sys_attachment.
         type: string
-        default: 00000000000000000000000000000000
+        default: "00000000000000000000000000000000"
     dependency_executor_name: bash
     dependencies:
       - description: |
@@ -341,7 +341,7 @@ atomic_tests:
       attachment_sys_id:
         description: sys_id of a benign test attachment record in sys_attachment.
         type: string
-        default: 00000000000000000000000000000000
+        default: "00000000000000000000000000000000"
     dependency_executor_name: bash
     dependencies:
       - description: |

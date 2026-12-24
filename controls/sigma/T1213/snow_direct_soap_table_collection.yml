@@ -9,7 +9,7 @@ description: |
   XML filter predicates from syslog_transaction (TRR013EE1.SNOW.H).
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-13
 tags:
   - attack.collection
