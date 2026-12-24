@@ -58,11 +58,9 @@ structurally indistinguishable from normal operational access.
 
 ### Repository Data Architecture
 
-ServiceNow stores enterprise data inside a relational database organized into
-named tables (such as `kb_knowledge` and `incident`). Each individual **record
-(row)** inside a table is uniquely identified by a 32-character hexadecimal
-`sys_id` primary key (GUID), which APIs and URL processors use to address
-specific records and attachments:
+ServiceNow stores enterprise data in relational tables keyed by 32-character
+hexadecimal `sys_id` GUIDs (see the
+[ServiceNow platform reference][snow-platform] for core architecture details):
 
 - **Structured tables**: Knowledge articles (`kb_knowledge`), IT and security
   tickets (`incident`, `task`, `sc_req_item`, `sn_si_incident`), HR cases
@@ -89,11 +87,11 @@ invoked:
   user-facing server scripts (such as Service Portal widgets). See the
   [ServiceNow platform reference][snow-platform] for additional architecture
   context.
-- **REST API Access Policies (`sys_api_access_policy`)**: Govern `/api/*`
-  REST endpoints and bind Inbound Authentication Profiles. Token-based
-  authentication (`x-sn-apikey`) cannot be attached to the Global REST API
-  Policy; it must be bound per API using unversioned `api_path` values (for
-  example, `now/table`, `now/batch`, `now/graphql`, `now/attachment`,
+- **[REST API Access Policies][snow-api-policy] (`sys_api_access_policy`)**:
+  Govern `/api/*` REST endpoints and bind Inbound Authentication Profiles.
+  Token-based authentication (`x-sn-apikey`) cannot be attached to the Global
+  REST API Policy; it must be bound per API using unversioned `api_path` values
+  (for example, `now/table`, `now/batch`, `now/graphql`, `now/attachment`,
   `now/sp`). Legacy `*.do` processors and Direct SOAP endpoints reject
   `x-sn-apikey` and instead authenticate via browser session cookies, Basic
   Authentication, or WS-Security.
@@ -164,7 +162,7 @@ Authentication, or session cookie) queries structured repository tables via
 client tool (`curl`, Python, PowerShell, or custom scripts) calling this
 endpoint follows the same procedure. Domain-specific REST read endpoints such
 as `/api/now/v1/knowledge/search/facets` traverse the same `rest` transaction
-logging path with zero `kb_use` or `ts_query_kb` entries.
+logging path.
 
 This procedure also encompasses direct attachment extraction via
 `GET /api/now/table/sys_attachment_doc`. In validation on ServiceNow Brazil, an
@@ -179,7 +177,10 @@ Empirical validation confirmed that `syslog_transaction` logs `type=rest`,
 `glide.parameter.dump.table_denylist` (see
 [`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive]): denylisted tables strip
 `sysparm_query`, `sysparm_fields`, and target attachment `sys_id` values from
-`url`, whereas non-denylisted tables preserve the full query string. See the
+`url`, whereas non-denylisted tables preserve the full query string. To restrict
+direct `sys_attachment_doc` Table API access by interactive roles, apply a
+table-scoped REST API Access Policy or Read ACL—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-attack-surface]. See the
 Telemetry Coverage Summary table below for tables that omit these reads.
 
 #### Detection Data Model
@@ -269,6 +270,10 @@ three variants strip query parameters in `syslog_transaction.url`, logging only
 `/{table}_list.do`. Within `syslog_transaction`, `?JSONv2` emits `type=json`
 whereas `?CSV` and `?XML` emit `type=export`.
 
+To limit synchronous bulk extraction volume, lower the default 10,000-row list
+export caps (`glide.ui.export.limit` and format-specific properties)—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-bulk].
+
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.D](ddms/trr013ee1_snow_d.png)
@@ -296,6 +301,10 @@ endpoints without a `portalId` generates `syslog` entries from
 `com.glide.ui.ServletErrorListener`. Unauthenticated widget calls log with
 `sys_created_by=guest`.
 
+To reduce unauthenticated and ACL-bypassing exposure, audit `sp_widget` for
+`public=true` and use `GlideRecordSecure` in custom widget scripts—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-attack-surface].
+
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.E](ddms/trr013ee1_snow_e.png)
@@ -320,6 +329,10 @@ Procedure G: downloading a 106,879-byte attachment through
 (`type=rest`, `url=/api/now/attachment/{sys_id}/file?`, `output_length=106879`)
 without emitting `sysevent` (`attachment.read`).
 
+Pair per-user `/api/now/attachment/*` rate limits and `sys_attachment_doc`
+restrictions with monitoring across both attachment paths—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-attachments].
+
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.F](ddms/trr013ee1_snow_f.png)
@@ -342,6 +355,11 @@ Attachment API: ServiceNow emits a rich `sysevent` record
 (`name=attachment.read`, `table=sys_attachment`, `instance={sys_id}`,
 `parm1={file_name}`, `parm2={parent_table}`, `user_name={user}`) while omitting
 `syslog_transaction`.
+
+Because this path and Procedure F split telemetry across separate tables,
+monitor `sysevent` (`attachment.read`) alongside REST Attachment API
+`syslog_transaction` logs—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-attachments].
 
 #### Detection Data Model
 
@@ -368,6 +386,12 @@ while omitting the `SOAPAction` and XML filter predicates. When the opt-in
 property `glide.processor.debug.SOAPProcessor=true` is enabled, ServiceNow
 writes the complete incoming SOAP XML envelope directly to `syslog`
 (`source=SOAPProcessor`, `sys_created_by=<user>`).
+
+To reduce Direct SOAP exposure, configure `sys_soap_api_access_policy`, strip
+`soap_query` from interactive roles, and enforce
+`glide.soap.require_ws_security=true` (or disable Direct Web Services where
+legacy SOAP/ODBC is unused)—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-attack-surface].
 
 #### Detection Data Model
 
@@ -432,6 +456,10 @@ can determine which tables a script accessed only **indirectly**:
    SQL` (`sysparm_debug=sql`) expose generated SQL queries for troubleshooting,
    but are not a continuous production audit log.
 
+To limit privileged script-execution exposure, minimize permanent `admin`
+membership and require break-glass or JIT elevation—see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-attack-surface].
+
 #### Detection Data Model
 
 ![DDM for TRR013EE1.SNOW.J](ddms/trr013ee1_snow_j.png)
@@ -455,7 +483,7 @@ for each procedure under default Brazil logging settings (`Yes` = recorded,
 | C: GraphQL API | Yes (`type=rest`; query body omitted) | No | No | No | No | No | No |
 | D: URL Export Processor | Yes (`type=json` or `export`; params stripped) | No | No | No | No | No | No |
 | E: Service Portal | Yes (`type=rest`; params kept) | No | No | No | No | Conditional (`ServletErrorListener`) | No |
-| F: Attachment REST API | Yes (`type=rest`) | No | No | No | No | No | No |
+| F: Attachment REST API | Yes (`type=rest`; `sys_id` kept) | No | No | No | No | No | No |
 | G: Legacy `sys_attachment.do` | No | Yes (`attachment.read`) | No | No | No | No | No |
 | H: Direct SOAP | Yes (`type=soap`; body omitted) | No | No | No | No | Opt-in (`SOAPProcessor`) | No |
 | I: Report Staging | Yes (`type=rest`) | No | No | Yes (`sys_report`) | No (staging only) | No | No |
@@ -506,6 +534,9 @@ for each procedure under default Brazil logging settings (`Yes` = recorded,
 [art-t1213]: ../../../atomics/T1213/T1213.yaml
 [snow-platform]: ../../../docs/platforms/servicenow.md
 [snow-defensive]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md
+[snow-defensive-attack-surface]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#1-attack-surface-reduction-disable-or-restrict-high-risk-interfaces
+[snow-defensive-bulk]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#4-slow-down-bulk-exfiltration-turning-prevention-into-detection-signal
+[snow-defensive-attachments]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#d-force-single-file-attachment-retrieval--monitor-both-attachment-paths
 [snow-defensive-batch]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#1a-disabling-or-restricting-the-rest-batch-api-apinowv1batch
 [snow-defensive-graphql]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#d-closing-the-graphql-logging-gap-telemetry-enablement-guidance
 [snow-ingestion]: ../../../controls/servicenow/INGESTION.md
