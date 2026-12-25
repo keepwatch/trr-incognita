@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "_comment": "Prioritized, unstarted TRR backlog items and optional priority overrides for active/confirmed TRRs. Valid priorities: High, Medium, Low, TBD. Regenerate research/README.md with: python3 tools/trr_status.py --fetch --write-md",
+  "always_show_platforms": [
+    "snow",
+    "confluence"
+  ],
+  "priority_overrides": {},
+  "backlog": [
+    {
+      "platform": "snow",
+      "external_ids": ["T1053"],
+      "title": "Scheduled Task/Job",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1069.003"],
+      "title": "Permission Groups Discovery: Cloud Groups",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1087.004"],
+      "title": "Account Discovery: Cloud Account",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1136.003"],
+      "title": "Create Account: Cloud Account",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1526"],
+      "title": "Cloud Service Discovery",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1546"],
+      "title": "Event Triggered Execution",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1556.009"],
+      "title": "Modify Authentication Process: Conditional Access Policies",
+      "priority": "TBD",
+      "status": "unstarted",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    }
+  ]
+}

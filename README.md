@@ -43,6 +43,7 @@ flowchart LR
 | [`research/`](research/README.md) | TRR folders (`trr<6hex>/<platform>/`), worklogs, templates, and `index.json` |
 | [`atomics/`](atomics/) | Atomic Red Team-compatible validation tests hosted locally by ATT&CK technique ID |
 | [`controls/`](controls/README.md) | Preventive hardening guides, telemetry ingestion docs, Sigma field mappings, and experimental Sigma rules |
+| [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) | First-time contributor guide: setup, backlog, Stage 1/2 workflow, and review |
 | [`docs/platforms/`](docs/platforms/) | Product-specific architecture and telemetry references (starting with ServiceNow) |
 | [`tools/`](tools/) | Deterministic offline linters (`trr_lint.py`, `art_lint.py`), contributor setup (`setup_contributor.py`), review tracker (`trr_status.py`), DDM renderer, and `main`-snapshot upstream stager |
 | [`UPSTREAM.md`](UPSTREAM.md) | Snapshot staging and PR checklist for `tired-labs/techniques` |

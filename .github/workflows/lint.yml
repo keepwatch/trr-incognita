@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -23,3 +25,10 @@ jobs:
 
       - name: Lint Atomic Red Team YAMLs
         run: python3 tools/art_lint.py
+
+      - name: Check research/README.md tracker freshness (warning on main)
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          git fetch origin '+refs/heads/*:refs/remotes/origin/*'
+          python3 tools/trr_status.py --check-md

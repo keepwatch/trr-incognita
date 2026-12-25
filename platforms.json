@@ -55,6 +55,11 @@
       "name": "ServiceNow",
       "art_platforms": ["saas"],
       "upstream_registered": false
+    },
+    "confluence": {
+      "name": "Confluence",
+      "art_platforms": ["saas"],
+      "upstream_registered": false
     }
   }
 }

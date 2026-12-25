@@ -48,8 +48,14 @@ Follow these invariants rather than treating any template as a rigid script:
 python3 tools/setup_contributor.py
 python3 tools/setup_contributor.py --show
 
-# View confirmed TRRs on main (with upstream status) and branches pending human review
+# View confirmed TRRs on main (with upstream status), pending branches, and backlog items
 python3 tools/trr_status.py --fetch
+
+# Regenerate research/README.md whenever a TRR changes stage, merges, or updates upstream status
+python3 tools/trr_status.py --fetch --write-md
+
+# Check whether research/README.md is out of date
+python3 tools/trr_status.py --check-md
 
 # Generate a fresh 6-hex short-GUID local TRR ID
 python3 tools/trr_lint.py --new-id

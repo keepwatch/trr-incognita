@@ -51,7 +51,7 @@ Write `research/trr<6hex>/<platform>/README.md` from `research/templates/TRR-TEM
 - Link every canonical procedure in `## Available Emulation Tests` to its paired ART test(s).
 
 ### 5. Lint, Index & Stage Upstream
-1. Update `research/index.json` (`"status": "assembled"`, canonical `procedures`, `candidate_map`, and optional `upstream` metadata) and `research/README.md`.
+1. Update `research/index.json` (`"status": "assembled"`, canonical `procedures`, `candidate_map`, and optional `upstream` metadata) and regenerate `research/README.md` with `python3 tools/trr_status.py --fetch --write-md`.
 2. Run all offline validators until zero errors remain:
    ```bash
    python3 tools/trr_lint.py
@@ -62,4 +62,4 @@ Write `research/trr<6hex>/<platform>/README.md` from `research/templates/TRR-TEM
    ```bash
    python3 tools/stage_upstream.py TRR<6HEX>
    ```
-   Review the per-TRR snapshot under `upstream/<trr_id>/` and hand off to the human operator per `UPSTREAM.md`.
+   After staging or opening/merging an upstream PR, update `upstream` metadata in `research/index.json` and re-run `python3 tools/trr_status.py --fetch --write-md`. Review the per-TRR snapshot under `upstream/<trr_id>/` and hand off to the human operator per `UPSTREAM.md`.

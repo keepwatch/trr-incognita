@@ -53,7 +53,7 @@ Create ART-formatted tests covering every candidate procedure:
 - Create `research/trr<6hex>/<platform>/telemetry/.gitkeep` as the drop location for captured logs.
 
 ### 5. Register & Validate
-- Add or update the entry in `research/index.json` with `"status": "hypothesized"` and update `research/README.md`.
+- Add or update the entry in `research/index.json` with `"status": "hypothesized"`, and regenerate `research/README.md` with `python3 tools/trr_status.py --fetch --write-md`.
 - Run `python3 tools/art_lint.py` and fix all errors.
 
 ## Exit Handoff
