@@ -55,6 +55,11 @@
       "name": "ServiceNow",
       "art_platforms": ["saas"],
       "upstream_registered": false
+    },
+    "cf": {
+      "name": "Cloudflare",
+      "art_platforms": ["saas", "iaas"],
+      "upstream_registered": false
     }
   }
 }
