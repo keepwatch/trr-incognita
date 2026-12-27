@@ -4,8 +4,9 @@ Operating guide for AI agents working in `research-test-detect`. Human overview:
 
 ## Purpose
 
-Produce empirically grounded Technique Research Reports (TRRs) and paired Atomic Red Team (ART) validation tests through a two-stage workflow split around external test execution:
+Produce empirically grounded Technique Research Reports (TRRs) and paired Atomic Red Team (ART) validation tests through a staged workflow split around external test execution:
 
+- **Stage 0 (`platform onboarding`)**: Threat-model a new product/platform as an interactive HTML MITRE ATT&CK attack-path graph (`docs/platforms/<platform>-attack-graph.html`), register the platform in `platforms.json`, create `docs/platforms/<platform>.md`, and populate a prioritized 1-to-1 TRR backlog in `research/backlog.json` (`python3 tools/trr_status.py --fetch --write-md`). → Load [`.agents/skills/platform-threat-model/SKILL.md`](.agents/skills/platform-threat-model/SKILL.md).
 - **Stage 1 (`hypothesized`)**: Research a technique × product pair, propose MECE candidate procedures (`P1..Pn`), theorize expected telemetry, and build ART validation tests. → Load [`.agents/skills/trr-hypothesize/SKILL.md`](.agents/skills/trr-hypothesize/SKILL.md).
 - **Execution boundary**: A human or separate harness runs the ART tests in an authorized test environment and drops captured logs into `research/trr<6hex>/<platform>/telemetry/<candidate>/`.
 - **Stage 2 (`tested` → `assembled` → `staged`)**: Analyze observed telemetry, merge overlapping candidates into canonical procedures (`TRR<6HEX>.PLAT.A/B/...`), build Arrows.app DDMs, assemble the TRR, lint cleanly, and stage upstream PR bundles. → Load [`.agents/skills/trr-assemble/SKILL.md`](.agents/skills/trr-assemble/SKILL.md).

@@ -25,4 +25,10 @@ Tracked follow-up items for repository workflows, cross-cutting documentation, a
 
 ## 4. ServiceNow Attack Path Mapping & Backlog Prioritization
 
-- **Goal**: Import the ServiceNow attack path mapping (once available) into [`research/backlog.json`](../research/backlog.json), rank all unstarted and active items (`High` / `Medium` / `Low`), and regenerate [`research/README.md`](../research/README.md) with `python3 tools/trr_status.py --fetch --write-md`.
+- **Goal**: Map ServiceNow using the Stage 0 workflow ([`.agents/skills/platform-threat-model/SKILL.md`](../.agents/skills/platform-threat-model/SKILL.md)), import prioritized items into [`research/backlog.json`](../research/backlog.json) (`High` / `Medium` / `Low`), and regenerate [`research/README.md`](../research/README.md) with `python3 tools/trr_status.py --fetch --write-md`.
+
+## 5. Confluence (`confluence`) Temporary Node ID Replacement
+
+- **Reference & Attack Map**: Start with [`docs/platforms/confluence-attack-graph.html`](platforms/confluence-attack-graph.html) and [`docs/platforms/confluence.md`](platforms/confluence.md).
+- **Live Backlog**: Tracked in [`research/backlog.json`](../research/backlog.json) and rendered in [`research/README.md`](../research/README.md#confluence-confluence).
+- **Maintenance**: Replace temporary node IDs (`EF1`, `C1`, `EX1`, `DE5`, etc.) with canonical `TRR<6HEX>` IDs in `docs/platforms/confluence.md`, `docs/platforms/confluence-attack-graph.html`, and `research/backlog.json` as each TRR enters Stage 1 (`trr-hypothesize`).

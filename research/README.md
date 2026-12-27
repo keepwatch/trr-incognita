@@ -39,7 +39,18 @@ Local IDs use collision-free 6-character hex short GUIDs (`TRR<6HEX>`, generated
 
 | Priority | ID | ATT&CK | Technique | Stage | Review Status | Upstream |
 | --- | --- | --- | --- | --- | --- | --- |
-| - | - | - | _No TRRs or backlog items yet._ | - | - | - |
+| High | - | `T1213.001` | Data from Information Repositories: Confluence — Native Export Staging [C1] | `unstarted` | backlog | - |
+| High | - | `T1485` | Data Destruction: Bulk Delete & Trash / Version Purge [IM1] | `unstarted` | backlog | - |
+| High | - | `T1562` | Impair Defenses: Public Link & Anonymous Access Exposure [DE5] | `unstarted` | backlog | - |
+| High | - | - | Confluence Automation Rule Execution [EX1] (Execution — Candidate New ATT&CK Technique) | `unstarted` | backlog | - |
+| High | - | - | Direct API / UI Data Pull [EF1] (Exfiltration — Candidate New ATT&CK Technique) | `unstarted` | backlog | - |
+| Medium | - | `T1098.001` | Account Manipulation: API & Service Account Token Minting [P1] | `unstarted` | backlog | - |
+| Medium | - | `T1531` | Account Access Removal: Admin & Space Permission Lockout [DE6] | `unstarted` | backlog | - |
+| Medium | - | `T1552.001` | Unsecured Credentials: Secrets in Docs, Attachments & Version History [CA1] | `unstarted` | backlog | - |
+| Medium | - | `T1567` | Exfiltration Over Web Service: Outbound Webhook & Rovo URL-Fetch Push [EF4] | `unstarted` | backlog | - |
+| Low | - | `T1059`, `T1505` | Plugin / Macro RCE (Data Center) [EX4] | `unstarted` | backlog | - |
+| Low | - | - | Forge / Connect / OAuth App Execution [EX2] (Execution — Candidate New ATT&CK Technique) | `unstarted` | backlog | - |
+| Low | - | - | Rovo Agent / Prompt Execution [EX3] (Execution — Candidate New ATT&CK Technique) | `unstarted` | backlog | - |
 
 ## Adding a New Product / DPM
 
