@@ -8,7 +8,7 @@
 | External IDs | [T1059.007] |
 | Tactics | Execution |
 | Platforms | ServiceNow |
-| Contributors | Research Contributor |
+| Contributors | Jordan Anderson (@keepwatch) |
 
 ### Scope Statement
 

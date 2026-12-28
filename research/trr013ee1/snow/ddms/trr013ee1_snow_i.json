@@ -47,6 +47,7 @@
         "sys_audit"
       ],
       "properties": {
+        "type": "rest",
         "url": "/api/now/table/sys_report?",
         "tablename": "sys_report",
         "fieldname": "name"

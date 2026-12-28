@@ -11,7 +11,7 @@ description: |
   execute Background Scripts on stock ServiceNow Brazil.
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-27
 tags:
   - attack.execution

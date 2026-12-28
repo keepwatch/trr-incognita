@@ -11,7 +11,7 @@ description: |
 references:
   - https://github.com/tired-labs/techniques
   - https://www.mdsec.co.uk/2023/12/when-it-snows-it-pours-anatomy-of-a-servicenow-red-team/
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-27
 tags:
   - attack.execution

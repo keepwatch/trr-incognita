@@ -11,7 +11,7 @@ description: |
   are the primary native authoring logs across 11 of 13 script surfaces.
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-27
 tags:
   - attack.execution
