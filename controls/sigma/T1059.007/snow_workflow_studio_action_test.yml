@@ -1,0 +1,35 @@
+title: ServiceNow Workflow Studio Custom Action Test Execution
+id: 6d4c9e21-3f58-4a72-8c19-2e5b7d9f6006
+status: experimental
+description: |
+  Detects interactive Workflow Studio / Flow Designer Action Test invocations
+  via /api/now/processflow/action/action_types/{id}/test in syslog_transaction
+  (TRR6AEB22.SNOW.I). Users holding the delegated action_designer role can
+  author a custom Action containing a Script Step and invoke Test to execute
+  arbitrary server-side JavaScript under the system user context. Interactive
+  Action testing should be rare or prohibited in production instances.
+references:
+  - https://github.com/tired-labs/techniques
+  - https://www.mdsec.co.uk/2023/12/when-it-snows-it-pours-anatomy-of-a-servicenow-red-team/
+author: Research Contributor
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+  - attack.privilege_escalation
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection:
+    type: 'rest'
+    url|startswith: '/api/now/processflow/action/action_types/'
+    url|contains: '/test'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Legitimate Flow Designer / Workflow Studio development in sub-production instances (scope alert to production environments)
+level: medium

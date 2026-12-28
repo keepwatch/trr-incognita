@@ -29,9 +29,9 @@
         "sys_update_version"
       ],
       "properties": {
-        "table": "sys_hub_action_type_definition",
-        "role": "action_designer | admin",
-        "payload": "XML with script"
+        "syslog_transaction.type": "rest",
+        "sys_update_xml.name": "sys_hub_action_type_definition_*",
+        "sys_update_xml/version.payload": "XML with script"
       },
       "style": {
         "border-color": "#0062b1",

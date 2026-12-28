@@ -1,0 +1,39 @@
+title: ServiceNow Scripted REST API or Event Script Action Creation in SECLOG
+id: 2b9a4f67-8e12-4d35-b709-6c3d8e1a4005
+status: experimental
+description: |
+  Detects creation or modification of Scripted REST API definitions
+  (sys_ws_definition) or Event-Driven Script Actions (sysevent_script_action)
+  recorded as GLIDE_RECORD_ACCESS events in per-node security_log_0.txt
+  (SECLOG), streamed via ServiceNow Log Export Service (TRR6AEB22.SNOW.F and
+  TRR6AEB22.SNOW.J). Scripted REST APIs expose arbitrary server-side JavaScript
+  over custom HTTP routes, while Script Actions execute asynchronously under
+  the system user context.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+  - attack.persistence
+logsource:
+  product: servicenow
+  service: security_log
+detection:
+  selection:
+    event: 'GLIDE_RECORD_ACCESS'
+    table:
+      - 'sys_ws_definition'
+      - 'sysevent_script_action'
+    db_operation:
+      - 'insert'
+      - 'update'
+  filter_system:
+    user:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Planned deployment of new Scripted REST APIs or platform Event Script Actions during approved change windows
+level: medium

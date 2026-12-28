@@ -53,7 +53,7 @@
       "platform": "snow",
       "external_ids": ["T1059.007"],
       "tactics": ["Execution"],
-      "status": "assembled",
+      "status": "staged",
       "candidates": [
         "P1",
         "P2",

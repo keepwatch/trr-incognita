@@ -1,0 +1,38 @@
+title: ServiceNow High-Risk Ad-Hoc Background Script Execution
+id: 9a4f2c18-6e31-4b9d-8a12-4c7e9f1b3001
+status: experimental
+description: |
+  Detects ad-hoc Background Script executions (/sys.scripts.do) recorded in
+  sys_script_execution_history that invoke high-risk server-side primitives
+  such as workflow bypass (setWorkflow(false)), role assignment
+  (sys_user_has_role), ephemeral scheduler staging (ScheduleOnce / sys_trigger),
+  outbound HTTP egress (RESTMessageV2 / GlideHTTPRequest), or credential
+  decryption APIs (TRR6AEB22.SNOW.A). Plain admin (without security_admin) can
+  execute Background Scripts on stock ServiceNow Brazil.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+logsource:
+  product: servicenow
+  service: sys_script_execution_history
+detection:
+  selection_high_risk_api:
+    script|contains:
+      - 'setWorkflow(false)'
+      - 'sys_user_has_role'
+      - 'ScheduleOnce'
+      - 'sys_trigger'
+      - 'RESTMessageV2'
+      - 'GlideHTTPRequest'
+      - 'GlideEncrypter'
+      - 'getDecryptedValue'
+      - 'gs.eventQueue'
+      - 'autoSysFields(false)'
+  condition: selection_high_risk_api
+falsepositives:
+  - Authorized ServiceNow administrators performing break-glass maintenance, bulk data fixes with setWorkflow(false), or integration troubleshooting via Scripts - Background
+level: high

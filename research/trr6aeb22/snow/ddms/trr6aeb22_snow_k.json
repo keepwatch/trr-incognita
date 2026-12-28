@@ -29,9 +29,10 @@
         "sys_update_version"
       ],
       "properties": {
-        "table": "sys_transform_map",
-        "run_script": "true",
-        "role": "import_admin | admin"
+        "syslog_transaction.type": "rest",
+        "syslog_transaction.url": "/api/now/table/sys_transform_map?",
+        "sys_update_xml.type": "Table Transform Map",
+        "sys_update_xml/version.payload": "XML (run_script=true)"
       },
       "style": {
         "border-color": "#0062b1",
@@ -71,8 +72,9 @@
         "sys_import_set_run"
       ],
       "properties": {
-        "table_name": "staging table",
-        "mode": "synchronous"
+        "sys_import_set.table_name": "staging table",
+        "sys_import_set.mode": "synchronous",
+        "sys_import_set_run.set": "import set sys_id"
       },
       "style": {
         "border-color": "#0062b1",

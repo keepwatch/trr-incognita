@@ -29,9 +29,10 @@
         "sys_update_version"
       ],
       "properties": {
-        "table": "sys_ui_action",
-        "client": "false",
-        "payload": "XML with script"
+        "syslog_transaction.type": "rest",
+        "syslog_transaction.url": "/api/now/table/sys_ui_action?",
+        "sys_update_xml.type": "UI Action",
+        "sys_update_xml/version.payload": "XML (client=false)"
       },
       "style": {
         "border-color": "#0062b1",

@@ -1,4 +1,4 @@
-# ServiceNow Defensive Recommendations & Hardening (`T1213` / `TRR013EE1` & `T1552` / `TRR22BC53`)
+# ServiceNow Defensive Recommendations & Hardening (`T1213` / `TRR013EE1`, `T1552` / `TRR22BC53`, & `T1059.007` / `TRR6AEB22`)
 
 ## Why Collection & Secret-Hunting Detection Is Opportunistic
 
@@ -96,6 +96,11 @@ Apply a deterministic URL-query scrubber before indexing `syslog_transaction.url
   2. **Only path that captures full `queryConditions` predicates (`LIKEpassword`, etc.)**: Terminate TLS at an **external API gateway / reverse proxy** in front of `/api/now/graphql` (and `/api/now/v1/batch`) to parse and log GraphQL operation names, queried table resolvers, and unredacted filter predicates into your SIEM (paired with pipeline scrubbing for PII/secrets).
   3. **ServiceNow-native fallback (table & field visibility only)**: If an external gateway is unavailable and your tenant already licenses **ServiceNow Log Export Service (LES)** to stream `localhost_log` off-instance, enabling `glide.graphql.debug = true` recovers **which tables and fields** (`GlideRecord_Query/incident`, selected columns) were queried over GraphQL—while keeping in mind that filter keywords (`queryConditions`) remain `<scrubbed>` and CPU/log-volume impact must be validated in non-production first.
 
+### E. Closing the System Scheduler Logging Gap (`TRR6AEB22.SNOW.C`)
+- **Empirical gap**: On stock ServiceNow Brazil, both `sysauto_script` and direct `sys_trigger` bypass `sys_update_xml` and `sys_update_version`, REST `POST` transactions omit the JSON body (hiding the `script` field), and Run Once `sys_trigger` rows self-delete immediately upon completion (`HTTP 404`).
+- **Custom Business Rule forwarding**: To retain creation and modification visibility for scheduled scripts without enabling `sys_audit` on high-churn `sys_trigger`, deploy a custom `before` or `after` insert/update Business Rule on `sys_trigger` and `sysauto_script` that forwards job metadata and the verbatim `script` body to an external, append-only / tamper-resistant log sink.
+- **Caveat (defense-in-depth)**: An `admin` can deactivate the Business Rule directly or bypass it programmatically from another script using `setWorkflow(false)`. Pair this logging with strict write ACLs on `sys_trigger` / `sysauto_script` and minimized permanent `admin` membership.
+
 ---
 
 ## 3. Account Separation & Egress Pinning (Eliminate Bulk Capabilities on Human Accounts)
@@ -155,6 +160,28 @@ Because ServiceNow legacy endpoints (such as Direct SOAP `/{table}.do?SOAP`, URL
 
 ---
 
-## 6. Pair Hardening with Privacy-Preserving Telemetry
+## 6. Hardening Server-Side Script Execution Surfaces (`T1059.007` / `TRR6AEB22`)
 
-See [`INGESTION.md`](INGESTION.md) for the companion logging guidance: ingest `syslog_transaction`, `ts_query`, `sysevent`, `syslog`, `sys_script_execution_history`, `sys_audit`, and **`sys_rate_limit_violations`**, and prefer field-level PII/secret redaction or keyed hashing in your log pipeline over relying solely on ServiceNow's whole-table `glide.parameter.dump.table_denylist`.
+Unlike read-only collection (`T1213`), server-side script authoring and ad-hoc execution in **production** ServiceNow instances should be rare, change-controlled, and tightly restricted:
+
+1. **Treat delegated scripting roles as privileged code-execution roles**:
+   - Audit and minimize membership in `action_designer` (`TRR6AEB22.SNOW.I`, executes Script Steps as **`system`**), `catalog_admin` and `user_criteria_admin` (`TRR6AEB22.SNOW.L`), `import_admin` and `import_transformer` (`TRR6AEB22.SNOW.K`), `sp_admin` (`TRR6AEB22.SNOW.H`), `web_service_admin` (`TRR6AEB22.SNOW.F`), and `ui_action_admin` (`TRR6AEB22.SNOW.G`).
+   - Do not assign these roles to routine ITIL operators or non-production-restricted accounts in production; enforce MFA, IP pinning (`ip_access`), and JIT elevation where feasible.
+2. **Enforce sub-prod authoring and Update Set / CI-CD promotion**:
+   - Prohibit direct REST Table API writes (`POST`/`PUT`/`PATCH`) to script metadata tables (`sys_script`, `sys_script_include`, `sys_script_fix`, `sys_ws_definition`, `sys_ws_operation`, `sys_ui_action`, `sp_widget`, `sys_hub_action_type_definition`, `sysevent_script_action`, `sys_transform_map`, `user_criteria`, `sc_cat_item_producer`, `sys_filter_option_dynamic`) and scheduler tables (`sysauto_script`, `sys_trigger`) via table-scoped `sys_api_access_policy` rules.
+   - Alert on out-of-band `sys_update_xml` script changes outside approved CI/CD service accounts or change windows (see [`snow_metadata_script_authoring_update_xml.yml`](../sigma/T1059.007/snow_metadata_script_authoring_update_xml.yml)).
+3. **Restrict externally callable and unauthenticated script entry points**:
+   - Regularly audit `sys_script_include` for `client_callable=true` (invocable over unlogged `/xmlhttp.do`, `TRR6AEB22.SNOW.E`) and `sandbox_callable=true` (invocable silently through inline `javascript:` queries, `TRR6AEB22.SNOW.M`).
+   - Audit `sys_ws_operation` for `requires_authentication=false` (`TRR6AEB22.SNOW.F`) and `sp_widget` for `public=true` (`TRR6AEB22.SNOW.H`).
+4. **Maintain Guarded Script Evaluator protections and monitor sandbox rejections**:
+   - Keep `glide.script.use.sandbox = true` and `com.glide.script.sandbox.ks.watchdog.enabled = true` enabled so inline `javascript:` queries and Dynamic Filter Options remain confined to `rhino.sandbox` (`KittyScriptEvaluator`).
+   - Ingest `sys_gs_incompatible_scripts` into your SIEM and alert on non-system `rhino.sandbox` rejections (see [`snow_sandbox_query_eval_rejection.yml`](../sigma/T1059.007/snow_sandbox_query_eval_rejection.yml)).
+5. **Close blind spots on Fix Scripts, `/xmlhttp.do`, and System Scheduler**:
+   - Ingest `sys_progress_worker` to detect Fix Script execution (`TRR6AEB22.SNOW.B`), `sys_flow_context` for Workflow Studio Action runs (`TRR6AEB22.SNOW.I`), `sys_import_set` / `sys_import_set_run` for Transform Maps (`TRR6AEB22.SNOW.K`), and `security_log_0.txt` via LES for `BACKGROUND_SCRIPT_EXECUTION` and `GLIDE_RECORD_ACCESS` (`TRR6AEB22.SNOW.A`, `F`, `J`).
+   - Deploy the custom Business Rule external-forwarding control in Section 2E for `sys_trigger` and `sysauto_script` (`TRR6AEB22.SNOW.C`), and inspect `/xmlhttp.do` at an external reverse proxy / API gateway if GlideAjax invocation visibility is required.
+
+---
+
+## 7. Pair Hardening with Privacy-Preserving Telemetry
+
+See [`INGESTION.md`](INGESTION.md) for the companion logging guidance: ingest `syslog_transaction`, `sys_update_xml`, `sys_update_version`, `sys_progress_worker`, `sys_flow_context`, `sys_import_set`, `sys_gs_incompatible_scripts`, `ts_query`, `sysevent`, `syslog`, `sys_script_execution_history`, `sys_audit`, `sys_rate_limit_violations`, and per-node `security_log_0.txt` (via LES), and prefer field-level PII/secret redaction or keyed hashing in your log pipeline over relying solely on ServiceNow's whole-table `glide.parameter.dump.table_denylist`.

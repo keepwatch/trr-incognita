@@ -29,9 +29,10 @@
         "sys_update_version"
       ],
       "properties": {
-        "table": "sys_script_fix",
-        "type": "Fix Script",
-        "payload": "XML with script"
+        "syslog_transaction.type": "rest",
+        "syslog_transaction.url": "/api/now/table/sys_script_fix?",
+        "sys_update_xml.type": "Fix Script",
+        "sys_update_xml/version.payload": "XML with script"
       },
       "style": {
         "border-color": "#0062b1",

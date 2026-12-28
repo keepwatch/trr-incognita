@@ -1,0 +1,33 @@
+title: ServiceNow Import Set REST Ingestion Triggering Transform Scripts
+id: 8f1e3b54-7c26-4d98-9a43-5a7c1e3b7007
+status: experimental
+description: |
+  Detects inbound REST Import Set API calls (/api/now/import/*) by
+  non-integration or unexpected accounts in syslog_transaction
+  (TRR6AEB22.SNOW.K). Users holding delegated import_admin or
+  import_transformer roles can author Table Transform Map scripts
+  (sys_transform_map with run_script=true) and trigger server-side JavaScript
+  synchronously by posting a row to /api/now/import/{staging_table}, even when
+  the script sets ignore=true to suppress target-table writes.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection:
+    type: 'rest'
+    url|startswith: '/api/now/import/'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Authorized ETL, CMDB, or HR integration service accounts posting to Import Set staging tables (allowlist by sys_created_by and remote_ip)
+level: low

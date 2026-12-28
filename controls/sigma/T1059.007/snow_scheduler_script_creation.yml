@@ -1,0 +1,44 @@
+title: ServiceNow Direct Scheduler Script Creation via REST or UI
+id: 7c2e5a91-4d83-4f16-9e44-1b8f3a5d2003
+status: experimental
+description: |
+  Detects direct REST Table API or Classic UI form interaction with
+  sys_trigger or sysauto_script by non-system users (TRR6AEB22.SNOW.C). On
+  stock ServiceNow Brazil, both scheduler tables bypass sys_update_xml and
+  sys_update_version, REST POST transactions omit the JSON body (hiding the
+  script field), and Run Once sys_trigger rows execute as system and
+  self-delete immediately upon completion. Monitoring inbound creation requests
+  is therefore a critical chokepoint alongside custom Business Rule log
+  forwarding.
+references:
+  - https://github.com/tired-labs/techniques
+author: Research Contributor
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+  - attack.persistence
+  - attack.t1053
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_rest:
+    type: 'rest'
+    url|startswith:
+      - '/api/now/table/sys_trigger'
+      - '/api/now/table/sysauto_script'
+  selection_ui:
+    type: 'form'
+    url|startswith:
+      - '/sys_trigger.do'
+      - '/sysauto_script.do'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: (selection_rest or selection_ui) and not filter_system
+falsepositives:
+  - Legitimate ServiceNow administrators creating or managing scheduled jobs in sub-production or during approved production maintenance windows
+  - Authorized CI/CD or monitoring integrations querying sys_trigger via GET (narrow with HTTP method at an API gateway or allowlist known integration accounts)
+level: medium

@@ -20,12 +20,9 @@ event actions, import transforms, service catalog hooks, and sandboxed query
 filters. It serves as the cross-cutting prerequisite TRR referenced by
 downstream ServiceNow reports (such as [`TRR013EE1`][trr-t1213] Procedure J).
 
-Initial access, credential or session cookie theft, client-side browser
-JavaScript (`sys_script_client`, `sys_ui_script`, Catalog Client Scripts),
-downstream payload objectives (repository collection, credential extraction,
-role modification), remote MID Server host probes (`ecc_queue`), Update Set XML
-transport, and unauthenticated platform sandbox-escape vulnerabilities are out
-of scope.
+Client-side browser JavaScript (which runs in the user's browser rather than
+the instance JVM) and unauthenticated sandbox-escape vulnerabilities are out of
+scope.
 
 Empirical observations in this report were validated against a ServiceNow
 Brazil release instance (`glide-brazil-08-25-2026__patch2m-11-05-2026`) under
@@ -37,9 +34,11 @@ ServiceNow is an enterprise [Trusted Service Infrastructure (TSI)][tsi-ref]
 platform whose business logic, automation, portals, and integrations are built
 on server-side JavaScript running inside a Mozilla Rhino engine embedded in the
 instance JVM. Because server-side scripts interact directly with the database
-via `GlideRecord` (which bypasses table and field ACLs) and frequently execute
-asynchronously under the `system` user, arbitrary server-side script execution
-provides broad control over instance data, roles, and workflow behavior.
+via `GlideRecord` (which bypasses table and field ACLs; using ACL-enforcing
+`GlideRecordSecure` is optional and up to the script author) and frequently
+execute asynchronously under the `system` user, arbitrary server-side script
+execution provides broad control over instance data, roles, and workflow
+behavior.
 
 As documented in red team research such as [MDSec's ServiceNow
 study][mdsec-snow], server-side scripting is not limited to full `admin`
@@ -52,66 +51,65 @@ identities, and native telemetry coverage vary substantially.
 
 ## Technical Background
 
-### Server-Side JavaScript Runtime and Scopes
-
 Platform-wide architecture, `GlideRecord` vs. `GlideRecordSecure`, and
 `glide.parameter.dump.table_denylist` behavior are maintained centrally in the
 [ServiceNow platform reference][snow-platform],
 [`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive], and
-[`INGESTION.md`][snow-ingestion]. Execution-specific mechanics validated on
-ServiceNow Brazil include:
+[`INGESTION.md`][snow-ingestion]. This section covers the core runtime and
+logging concepts shared across the procedures below.
 
-- **Execution contexts**: Ad-hoc Background Scripts (`POST /sys.scripts.do`),
-  Fix Scripts (`sys_script_fix`), and user-triggered synchronous handlers
-  execute in the invoking user's session context unless elevated, whereas direct
-  `sys_trigger` jobs, Flow Designer custom Action Script Steps, and
-  `sysevent_script_action` handlers execute asynchronously under the `system`
-  user.
-- **`sys_metadata` tracking vs. operational tables**: Script tables descending
-  from `sys_metadata` (`sys_script_fix`, `sys_script`, `sys_script_include`,
-  `sys_ws_definition`, `sys_ws_operation`, `sys_ui_action`, `sp_widget`,
-  `sys_hub_action_type_definition`, `sysevent_script_action`,
-  `sys_transform_map`, `user_criteria`, `sc_cat_item_producer`, and
-  `sys_filter_option_dynamic`) record authoring changes in `sys_update_xml` and
-  `sys_update_version`, preserving the verbatim script source inside the XML
-  `payload` column even after record deletion. By contrast, `sysauto_script`
-  (extending `sysauto`) and `sys_trigger` (operational scheduler queue) bypass
-  both `sys_update_xml` and `sys_update_version`.
-- **Guarded Script Evaluator (`KittyScriptEvaluator`)**: Inline `javascript:`
-  expressions in `sysparm_query` and `sys_filter_option_dynamic` execute inside
-  `rhino.sandbox` (`com.glide.script.fencing.sandbox.KittyScriptEvaluator`).
-  Valid single expressions and `sandbox_callable=true` Script Includes execute
-  silently (`glide.security.sandbox_no_logging=true` suppresses `gs.info()`),
-  whereas multi-statement or non-allowlisted expressions are rejected and
-  recorded in `sys_gs_incompatible_scripts` and `syslog`
-  (`com.glide.ui.ServletErrorListener`).
+### How ServiceNow Executes Server-Side Scripts
 
-### Execution-Specific Native Telemetry Behavior
+Server-side JavaScript executes inside an embedded Mozilla Rhino runtime within
+each instance node's JVM, in one of three contexts:
 
-Empirical validation across all thirteen surfaces on stock Brazil established
-five key platform-level observability properties:
+- **Global or application scope**: Full Glide APIs (such as `GlideRecord` and
+  `GlideSystem`) run either synchronously under the invoking user's session or
+  asynchronously under a configured `run_as` / `system` identity, depending on
+  the execution surface.
+- **Restricted sandbox**: Inline `javascript:` expressions inside query filters
+  are evaluated inside a locked-down `rhino.sandbox` engine rather than full
+  Glide scope (detailed in Procedure M).
 
-1. **`/xmlhttp.do` omits `syslog_transaction`**: Invoking Fix Scripts via
-   `com.snc.apps.ScriptFixXMLHttpProcessor` and GlideAjax Script Includes over
-   `/xmlhttp.do` requires the `X-UserToken` header and writes zero
-   `syslog_transaction` records.
-2. **Initial script inserts omit `sys_audit`**: Although `sys_dictionary` sets
-   `audit=true` on several script tables (`sys_script`, `sys_script_include`,
-   `sys_script_fix`, `sys_ui_action`, `sp_widget`), initial REST `POST` inserts
-   produced zero `sys_audit` rows; `sys_audit` logged only `fieldname=DELETED`
-   upon cleanup.
-3. **`sys_update_version` preserves deleted definitions**: Deleting a
-   `sys_metadata` script record overwrites its single `sys_update_xml` row to
-   `action=DELETE` (still retaining the script inside `payload`), whereas
-   `sys_update_version` retains separate `INSERT_OR_UPDATE` and `DELETE` rows.
+### Script Storage Categories
+
+How a script is stored determines whether ServiceNow keeps a versioned record
+of its source code:
+
+- **Unstored (ad-hoc)**: Executed immediately in memory with no database
+  definition record (Procedure A).
+- **Metadata-stored (`sys_metadata`)**: Most stored script records descend from
+  `sys_metadata`, so inserts, updates, and deletes automatically write XML
+  snapshots—including the verbatim script body—to `sys_update_xml` and
+  `sys_update_version` (Procedures B and D–M). Deleting a record leaves its
+  source preserved in `sys_update_version` and the overwritten `DELETE` row of
+  `sys_update_xml`.
+- **Operational scheduler queue**: Scheduled job tables (`sysauto_script` and
+  `sys_trigger`) do not descend from `sys_metadata` and bypass both
+  `sys_update_xml` and `sys_update_version` (Procedure C).
+
+### Cross-Cutting Telemetry Characteristics
+
+Under default ServiceNow Brazil logging settings, four platform-wide behaviors
+apply across multiple procedures (specific per-procedure coverage is compared
+in the [Overview and Telemetry Tables](#procedure-overview-and-telemetry-tables)
+after Procedure M):
+
+1. **Creation logging relies on update sets, not `sys_audit`**: Although
+   `sys_dictionary` marks `audit=true` on several script tables, initial REST
+   `POST` inserts wrote zero `sys_audit` rows; `sys_audit` logged only
+   `DELETED` during cleanup.
+2. **Execution logging is uneven**: Most stored-script triggers emit no
+   script-specific execution log. A few surfaces write dedicated runtime tables
+   (such as `sys_script_execution_history`, `sys_progress_worker`,
+   `sys_flow_context`, or `sys_import_set_run`), while others run silently.
+3. **Some HTTP and async triggers omit `syslog_transaction`**: Requests to
+   `/xmlhttp.do` (requiring `X-UserToken`) and asynchronous background workers
+   write zero `syslog_transaction` rows.
 4. **Selective `security_log_0.txt` (`SECLOG`) coverage**: Per-node
-   `security_log_0.txt` (streamed via Log Export Service) records
-   `BACKGROUND_SCRIPT_EXECUTION` for `/sys.scripts.do` and
-   `GLIDE_RECORD_ACCESS` on `sys_ws_definition` and `sysevent_script_action`
-   inserts, plus `oauth_entity` update cascades on `sys_script_include` deletes.
-5. **No default scheduler transaction rows**: Asynchronous script execution via
-   `sysauto_script`, `sys_trigger`, and `sysevent_script_action` writes zero
-   `syslog_transaction` rows.
+   `security_log_0.txt` (streamed via Log Export Service) logs only select
+   events—such as ad-hoc background script execution and `GLIDE_RECORD_ACCESS`
+   on a few specific tables—rather than all script authoring or execution.
 
 ## Procedures
 
@@ -152,9 +150,11 @@ body across four native surfaces: `syslog_transaction` (`type=other`,
 
 ![DDM for TRR6AEB22.SNOW.A](ddms/trr6aeb22_snow_a.png)
 
-The DDM highlights the multi-surface observability of ad-hoc Background Script
-submission and execution across `syslog_transaction`, `syslog`,
-`sys_script_execution_history`, and `security_log_0.txt`. Source JSON:
+The DDM maps synchronous submission and execution across each source:
+`syslog_transaction` (`type`, `url`), `syslog` (`source`), and
+`security_log_0.txt` (`event`) on submission, followed by
+`sys_script_execution_history` (`executed_by`, `script`, `result`) from the
+Rhino engine executing within the selected `sys_scope`. Source JSON:
 [`trr6aeb22_snow_a.json`][ddm-a].
 
 ### Procedure B: Stored Fix Script Execution (`TRR6AEB22.SNOW.B`)
@@ -178,9 +178,11 @@ a Fix Script in both foreground and background modes wrote records to
 
 ![DDM for TRR6AEB22.SNOW.B](ddms/trr6aeb22_snow_b.png)
 
-The DDM captures `sys_update_xml` and `sys_update_version` on Fix Script
-persistence, the unlogged `/xmlhttp.do` processor invocation, and the resulting
-`sys_progress_worker` record. Source JSON: [`trr6aeb22_snow_b.json`][ddm-b].
+The DDM starts with creating or updating the `sys_script_fix` record
+(captured in `syslog_transaction` for REST/UI CRUD, plus `sys_update_xml` and
+`sys_update_version`), followed by the unlogged `/xmlhttp.do` processor
+invocation and the resulting `sys_progress_worker` record. Source JSON:
+[`trr6aeb22_snow_b.json`][ddm-b].
 
 ### Procedure C: System Scheduler Script Execution (`TRR6AEB22.SNOW.C`)
 
@@ -200,7 +202,9 @@ Empirical testing on Brazil confirmed that both `sysauto_script` and
 emits a scheduler transaction in `syslog_transaction`. Direct `sys_trigger`
 Run-Once rows self-delete immediately upon completion (`HTTP 404`), leaving
 only the inbound `POST /api/now/table/sys_trigger?` transaction (with POST body
-omitted) and no stored copy of the executed script.
+omitted) and no stored copy of the executed script. For optional custom
+Business Rule logging to mitigate this gap, see
+[`DEFENSIVE_RECOMMENDATIONS.md`][snow-defensive-sched].
 
 #### Detection Data Model
 
@@ -216,8 +220,9 @@ An `admin` (or scoped application developer) creates or modifies a Business
 Rule (`sys_script`) bound to a target table (`when=before|after|async` on
 `insert`, `update`, `query`, or `delete`). Whenever any caller performs a
 matching database operation—even a read-only `GET /api/now/table/{table}` for a
-`before query` rule—ServiceNow's ORM layer executes the script synchronously in
-the triggering caller's context (or asynchronously for `async` rules).
+`before query` rule—ServiceNow's Object-Relational Mapping (ORM) layer
+(powered by `GlideRecord`) executes the script synchronously in the triggering
+caller's context (or asynchronously for `async` rules).
 
 Empirical testing confirmed that authoring the `sys_script` record writes
 `sys_update_xml` (`type=Business Rule`) and `sys_update_version` containing the
@@ -246,7 +251,10 @@ successful `HTTP 200` execution, produces no `syslog_transaction` entry.
 Authoring visibility resides in `sys_update_xml` (`type=Script Include`),
 `sys_update_version`, and the `POST /api/now/table/sys_script_include?`
 transaction; deleting the record additionally emits `GLIDE_RECORD_ACCESS` on
-`oauth_entity` in `security_log_0.txt`.
+`oauth_entity` in `security_log_0.txt`. Script Includes flagged
+`sandbox_callable=true` instead of `client_callable=true` are invoked through
+Procedure M's query evaluator rather than `/xmlhttp.do`, and likewise emit no
+invocation-specific execution telemetry.
 
 #### Detection Data Model
 
@@ -437,8 +445,10 @@ JSON: [`trr6aeb22_snow_l.json`][ddm-l].
 
 A low-privilege authenticated user (such as `itil` or `report_user`) triggers
 server-side JavaScript evaluation inside ServiceNow's query condition engine
-(`QueryConditionValue.eval`) through two mechanisms governed by
-`com.glide.script.fencing.sandbox.KittyScriptEvaluator` (`rhino.sandbox`):
+(`QueryConditionValue.eval`). Both paths are gated by the **Guarded Script
+Evaluator** (`com.glide.script.fencing.sandbox.KittyScriptEvaluator`), which
+runs expressions inside a locked-down `rhino.sandbox` scope to block
+multi-statement code and non-allowlisted APIs:
 
 1. **Inline `javascript:` encoded queries**: Submitting
    `sysparm_query=<field>=javascript:<expr>` via REST Table API, UI list views,
@@ -448,17 +458,32 @@ server-side JavaScript evaluation inside ServiceNow's query condition engine
    a reusable single-expression filter invoked by any user via
    `<field>DYNAMIC<sys_id>`.
 
-Empirical validation on Brazil revealed three critical behaviors: (1) valid
-expressions execute silently and **`glide.security.sandbox_no_logging=true`**
-suppresses `gs.info()` even inside a `sandbox_callable=true` Script Include;
-(2) `syslog_transaction.url` preserves `javascript:` on non-denylisted tables
-(`incident`) but **strips** it on tables in
-`glide.parameter.dump.table_denylist` (`kb_knowledge`, `sys_user`); and (3)
-multi-statement or non-allowlisted expressions (in either inline queries or
-Dynamic Filter Options) are blocked by `KittyScriptEvaluator`, emitting records
-to **`sys_gs_incompatible_scripts`** (`normalized_script`,
-`scope=rhino.sandbox`, `pagetitle`, `sys_created_by`) and `syslog`
-(`source=com.glide.ui.ServletErrorListener`).
+Why Guarded Script Evaluator matters for telemetry is its asymmetric logging:
+
+- **Allowed expressions run silently**: Valid single expressions and
+  `sandbox_callable=true` Script Includes succeed without writing to `syslog`
+  or `sys_gs_incompatible_scripts` (`glide.security.sandbox_no_logging=true`
+  suppresses even explicit `gs.info()` calls).
+- **Query-string redaction depends on the target table**:
+  `syslog_transaction.url` preserves `javascript:` on non-denylisted tables
+  (`incident`) but **strips** it on tables in
+  `glide.parameter.dump.table_denylist` (`kb_knowledge`, `sys_user`).
+- **Rejected expressions are logged**: Multi-statement or non-allowlisted
+  expressions (in either inline queries or Dynamic Filter Options) are blocked
+  by `KittyScriptEvaluator` and recorded in **`sys_gs_incompatible_scripts`**
+  (`normalized_script`, `scope=rhino.sandbox`, `pagetitle`, `sys_created_by`)
+  and `syslog` (`source=com.glide.ui.ServletErrorListener`).
+- **Overlap with Procedure E (`sandbox_callable=true` Script Includes)**:
+  Authoring or enabling a `sandbox_callable=true` Script Include writes the
+  same metadata trail as Procedure E (`sys_update_xml` with
+  `type=Script Include`, `sys_update_version`, and the CRUD
+  `syslog_transaction`). However, **invoking** it through Procedure M bypasses
+  `/xmlhttp.do` and leaves **no invocation-specific execution telemetry**:
+  `syslog` and `sys_gs_incompatible_scripts` remain empty (even explicit
+  `gs.info()` calls are suppressed), and any internal `GlideRecord` query emits
+  no native read telemetry (see [`TRR013EE1`][trr-t1213] Procedure J), leaving
+  only the query request in `syslog_transaction` if the target table is not in
+  `glide.parameter.dump.table_denylist`.
 
 #### Detection Data Model
 
@@ -469,7 +494,33 @@ The DDM depicts query submission in `syslog_transaction`, conditional
 `syslog`, and silent execution of allowed sandbox expressions. Source JSON:
 [`trr6aeb22_snow_m.json`][ddm-m].
 
-### Telemetry Coverage Summary
+### Procedure Overview and Telemetry Tables
+
+#### Execution Context, Authoring Roles, and Captured Artifacts
+
+The table below compares each procedure's required authoring role, execution
+identity, whether native telemetry captures **creation**, **execution**, or
+**both**, and what script artifacts are recorded by default on Brazil
+(`syslog_transaction` omits JSON/XML POST bodies, so it records script code
+only when passed as URL/form parameters in Procedures A and M):
+
+| Procedure | Authoring Role | Execution Context | Telemetry Phase | Script Contents Recorded? | Script Name / ID Recorded? | Timestamps Recorded? |
+| --- | --- | --- | --- | --- | --- | --- |
+| A: Background Script | `admin` (UI session) | Submitting user | Execute only (not persisted) | Yes (`syslog_transaction.url`, `syslog`, `sys_script_execution_history`) | N/A (unnamed ad-hoc) | Execution (`sys_created_on` across all 4 logs) |
+| B: Fix Script | `admin` | Submitting user | Both (partial exec) | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`; `sys_progress_worker.name`) | Creation + Execution (`sys_update_version`, `sys_progress_worker`) |
+| C: System Scheduler | `admin` | `run_as` / creator (`sysauto_script`); `system` (`sys_trigger`) | Create only (weak) | No (bypasses update sets; POST body omitted; Run Once self-deletes) | Transient (`sys_trigger` only until self-delete) | Creation only (`syslog_transaction` CRUD) |
+| D: Business Rule | `admin` (or scoped dev) | Triggering caller (`async` deferred) | Create only | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`) | Creation only (trigger txn hides rule name) |
+| E: Script Include / GlideAjax | `admin` | Calling user | Create only | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`) | Creation only (`/xmlhttp.do` omitted) |
+| F: Scripted REST API | `admin` or `web_service_admin` | Calling user (or `guest` if public) | Both (route-level exec) | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`; custom URI in `syslog_transaction`) | Creation + Request (`sys_update_version`, `syslog_transaction`) |
+| G: UI Action | `admin` or `ui_action_admin` | Submitting user | Both (form-level exec) | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`; `sys_action` / `sys_action_id` if not denylisted) | Creation + Request (`sys_update_version`, `syslog_transaction`) |
+| H: Service Portal Widget | `admin` or `sp_admin` | Calling user (or `guest` if public) | Both (API-level exec) | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`; widget `sys_id` in `syslog_transaction`) | Creation + Request (`sys_update_version`, `syslog_transaction`) |
+| I: Workflow Studio Script Step | `admin` or `action_designer` | `system` | Both | Yes (authoring: `sys_update_xml` / `sys_update_version` XML) | Yes (`sys_update_xml.name`, `sys_flow_context.name`) | Creation + Execution (`sys_update_version`, `sys_flow_context`) |
+| J: Event Script Action | `admin` | `system` | Both (event-queue exec) | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`, `SECLOG` `watched_field_values`; event in `sysevent`) | Creation + Event dispatch (`sys_update_version`, `sysevent`) |
+| K: Transform Map | `admin`, `import_admin`, or `import_transformer` | Triggering user / import job | Both | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`; staging table in `sys_import_set`) | Creation + Execution (`sys_update_version`, `sys_import_set_run`) |
+| L: Catalog & User Criteria | `admin`, `catalog_admin`, or `user_criteria_admin` | Calling user | Both (API-level exec) | Yes (authoring: `sys_update_xml` / `sys_update_version`) | Yes (`sys_update_xml.name`; catalog item `sys_id` in `syslog_transaction`) | Creation + Request (`sys_update_version`, `syslog_transaction`) |
+| M: Sandboxed Query / Dynamic Filter | Low-priv (`itil` / `report_user`) inline; `admin` for Dynamic Filter | Calling user | Execute (inline); Both (Dynamic Filter) | Conditional (`url` if not denylisted; `sys_gs_incompatible_scripts` on reject; Dynamic Filter XML) | Conditional (`DYNAMIC{id}` in `url` if not denylisted; `sys_update_xml.name`) | Request + Rejection (`syslog_transaction`, `sys_gs_incompatible_scripts`) |
+
+#### Telemetry Coverage Summary
 
 The table below summarizes which native ServiceNow database tables and per-node
 security logs emit records for each canonical procedure under default Brazil
@@ -542,6 +593,7 @@ inserts across all script tables and logs only `DELETED` on cleanup):
 [art-t1059-007]: ../../../atomics/T1059.007/T1059.007.yaml
 [snow-platform]: ../../../docs/platforms/servicenow.md
 [snow-defensive]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md
+[snow-defensive-sched]: ../../../controls/servicenow/DEFENSIVE_RECOMMENDATIONS.md#e-closing-the-system-scheduler-logging-gap-trr6aeb22snowc
 [snow-ingestion]: ../../../controls/servicenow/INGESTION.md
 [trr-t1213]: ../../trr013ee1/snow/README.md
 [ddm-a]: ddms/trr6aeb22_snow_a.json

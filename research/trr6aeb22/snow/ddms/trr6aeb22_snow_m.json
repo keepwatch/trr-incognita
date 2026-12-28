@@ -49,8 +49,9 @@
         "syslog"
       ],
       "properties": {
-        "scope": "rhino.sandbox",
-        "condition": "only on syntax/sandbox rejection"
+        "sys_gs_incompatible_scripts.scope": "rhino.sandbox",
+        "sys_gs_incompatible_scripts.normalized_script": "rejected expr",
+        "syslog.source": "com.glide.ui.ServletErrorListener"
       },
       "style": {
         "border-color": "#0062b1",

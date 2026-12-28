@@ -50,9 +50,10 @@
         "security_log_0.txt"
       ],
       "properties": {
-        "url": "/sys.scripts.do?...&script=...",
-        "source": "ScriptBackgroundCheck",
-        "event": "BACKGROUND_SCRIPT_EXECUTION"
+        "syslog_transaction.type": "other",
+        "syslog_transaction.url": "/sys.scripts.do?...&script=...",
+        "syslog.source": "ScriptBackgroundCheck",
+        "security_log_0.txt.event": "BACKGROUND_SCRIPT_EXECUTION"
       },
       "style": {
         "border-color": "#0062b1",
@@ -95,7 +96,7 @@
       "id": "r1",
       "fromId": "n1",
       "toId": "n2",
-      "type": "evaluate in scope",
+      "type": "sync eval (sys_scope)",
       "properties": {},
       "style": {}
     }

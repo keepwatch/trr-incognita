@@ -14,6 +14,12 @@ Every rule uses `product: servicenow` with `service` set to the exact ServiceNow
 | `product: servicenow`, `service: syslog` | `syslog` |
 | `product: servicenow`, `service: sys_audit` | `sys_audit` |
 | `product: servicenow`, `service: sys_script_execution_history` | `sys_script_execution_history` |
+| `product: servicenow`, `service: sys_update_xml` | `sys_update_xml` |
+| `product: servicenow`, `service: sys_progress_worker` | `sys_progress_worker` |
+| `product: servicenow`, `service: sys_flow_context` | `sys_flow_context` |
+| `product: servicenow`, `service: sys_import_set` | `sys_import_set` |
+| `product: servicenow`, `service: sys_gs_incompatible_scripts` | `sys_gs_incompatible_scripts` |
+| `product: servicenow`, `service: security_log` | Per-node `security_log_0.txt` (`SECLOG`, via LES) |
 
 ## Native Field Schema & SIEM Crosswalk
 
@@ -68,6 +74,49 @@ Every rule uses `product: servicenow` with `service` set to the exact ServiceNow
 | `tablename` | `sys_report` | Audited table modified |
 | `fieldname` | `name`, `DELETED` | Field updated or deletion marker |
 | `newvalue` | `ATOMIC_T1213_P10_TEST_REPORT` | New field value |
+| `user` | `t1213_admin` | Acting username |
+
+### `sys_update_xml`
+
+| Sigma Field (Native) | Example Observed Value | Meaning |
+| --- | --- | --- |
+| `action` | `INSERT_OR_UPDATE`, `DELETE` | Metadata change operation |
+| `type` | `Business Rule`, `Script Include`, `Fix Script`, `Widget`, `Action Type`, `Script Action`, `Table Transform Map`, `User Criteria`, `Record Producer` | Human-readable metadata record type |
+| `name` | `sys_script_<sys_id>` | Target table and record `sys_id` |
+| `payload` | `<record_update>...<script><![CDATA[...]]></script>...</record_update>` | Serialized XML snapshot containing verbatim script source |
+| `sys_created_by` | `t1213_admin` | Acting username |
+
+### `sys_progress_worker`
+
+| Sigma Field (Native) | Example Observed Value | Meaning |
+| --- | --- | --- |
+| `name` | `Fix Script: ATOMIC_T1059_007_P2_FIX` | Worker display name (`Fix Script: <name>` for Procedure B) |
+| `state` | `complete` | Worker lifecycle state |
+| `state_code` | `success` | Execution result code |
+| `message` | `*** Script: ...` | Captured script output |
+| `sys_created_by` | `t1213_admin` | Acting username |
+
+### `sys_flow_context`, `sys_import_set`, & `sys_gs_incompatible_scripts`
+
+| Sigma Field (Native) | Table | Example Observed Value | Meaning |
+| --- | --- | --- | --- |
+| `name` | `sys_flow_context` | `ATOMIC_T1059_007_P9_ACTION` | Executed Flow or Workflow Studio Action name |
+| `state` | `sys_flow_context` | `COMPLETE` | Flow Engine execution state |
+| `table_name` | `sys_import_set` | `imp_notification` | Target Import Set staging table |
+| `mode` | `sys_import_set` | `synchronous` | Import execution mode |
+| `scope` | `sys_gs_incompatible_scripts` | `rhino.sandbox` | Guarded Script Evaluator sandbox scope |
+| `pagetitle` | `sys_gs_incompatible_scripts` | `api/now/table/incident` | Target endpoint/table where expression was rejected |
+| `normalized_script` | `sys_gs_incompatible_scripts` | `var x=?;x;` | Normalized rejected JavaScript expression |
+| `sys_created_by` | *(all three)* | `t1213_user` | Acting username |
+
+### `security_log` (`security_log_0.txt` / `SECLOG`)
+
+| Sigma Field (Native) | Example Observed Value | Meaning |
+| --- | --- | --- |
+| `event` | `BACKGROUND_SCRIPT_EXECUTION`, `GLIDE_RECORD_ACCESS`, `PPROCESS_ACCESS_DENIED` | ServiceNow security event type |
+| `table` | `sys_ws_definition`, `sysevent_script_action` | Watched table modified (`GLIDE_RECORD_ACCESS`) |
+| `db_operation` | `insert`, `update`, `delete` | Database operation performed on watched table |
+| `watched_field_values` | `base_uri EQ /api/...` | Watched key fields captured by `SECLOG` |
 | `user` | `t1213_admin` | Acting username |
 
 ## Minimal pySigma Field-Rename Pipeline Example

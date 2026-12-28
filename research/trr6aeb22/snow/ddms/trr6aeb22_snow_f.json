@@ -30,9 +30,11 @@
         "security_log_0.txt"
       ],
       "properties": {
-        "table": "sys_ws_definition | sys_ws_operation",
-        "event": "GLIDE_RECORD_ACCESS",
-        "role": "admin | web_service_admin"
+        "syslog_transaction.type": "rest",
+        "syslog_transaction.url": "/api/now/table/sys_ws_*?",
+        "sys_update_xml.type": "Scripted REST API",
+        "sys_update_xml/version.payload": "XML with script",
+        "security_log_0.txt.event": "GLIDE_RECORD_ACCESS"
       },
       "style": {
         "border-color": "#0062b1",

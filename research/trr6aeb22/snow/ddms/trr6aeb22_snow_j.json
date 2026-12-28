@@ -30,9 +30,11 @@
         "security_log_0.txt"
       ],
       "properties": {
-        "table": "sysevent_script_action",
-        "event": "GLIDE_RECORD_ACCESS",
-        "payload": "XML with script"
+        "syslog_transaction.type": "rest",
+        "syslog_transaction.url": "/api/now/table/sysevent_script_action?",
+        "sys_update_xml.type": "Script Action",
+        "sys_update_xml/version.payload": "XML with script",
+        "security_log_0.txt.event": "GLIDE_RECORD_ACCESS"
       },
       "style": {
         "border-color": "#0062b1",
