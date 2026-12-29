@@ -21,12 +21,22 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # actions/checkout@v4 initializes a SHA-1 repo and fails on SHA-256 repos.
+      - name: Checkout repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          rm -rf repo _site
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            clone --depth 1 --branch "${GITHUB_REF_NAME}" \
+            "https://github.com/${GITHUB_REPOSITORY}.git" repo
 
       - name: Stage attack-graph HTML files
         run: |
           shopt -s nullglob
-          files=(docs/platforms/*-attack-graph.html)
+          files=(repo/docs/platforms/*-attack-graph.html)
           if [ ${#files[@]} -eq 0 ]; then
             echo "No attack-graph HTML files found under docs/platforms/" >&2
             exit 1
