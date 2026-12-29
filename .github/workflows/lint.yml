@@ -9,9 +9,20 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      # actions/checkout@v4 initializes a SHA-1 repo and fails on SHA-256 repos.
+      - name: Checkout repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::${AUTH}"
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
+            fetch --no-tags --prune origin \
+            '+refs/heads/*:refs/remotes/origin/*' \
+            "+${GITHUB_REF}:refs/remotes/checkout"
+          git checkout --detach refs/remotes/checkout
 
       - uses: actions/setup-python@v5
         with:
@@ -29,6 +40,4 @@ jobs:
       - name: Check research/README.md tracker freshness (warning on main)
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
-        run: |
-          git fetch origin '+refs/heads/*:refs/remotes/origin/*'
-          python3 tools/trr_status.py --check-md
+        run: python3 tools/trr_status.py --check-md
