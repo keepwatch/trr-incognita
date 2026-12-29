@@ -2,7 +2,7 @@
 
 A living architectural, threat-model, and telemetry reference for researching Trusted Service Infrastructure (TSI) techniques on **Atlassian Confluence** (covering **Confluence Cloud** and **Confluence Data Center**). Claims not yet empirically verified in a lab environment are tagged `[?]` and will be updated as Stage 2 TRRs complete.
 
-> **Start Here — Interactive Attack-Path Explorer**: [`confluence-attack-graph.html`](confluence-attack-graph.html) is the best place to start to understand how attacks unfold across Confluence; the assumptions captured there directly inform which TRRs are prioritized below. Open it in a browser to explore the unified Cloud + Data Center MITRE ATT&CK attack flow, filter by deployment model or terminal tactic (`Exfiltration`, `Lateral Movement`, `Impact`), and toggle the **Prioritization Lens**.
+> **Start Here — Interactive Attack-Path Explorer**: [`confluence-attack-graph.html`](confluence-attack-graph.html) ([hosted view](https://keepwatch.github.io/trr-incognita/platforms/confluence-attack-graph.html)) is the best place to start to understand how attacks unfold across Confluence; the assumptions captured there directly inform which TRRs are prioritized below. Open it in a browser to explore the unified Cloud + Data Center MITRE ATT&CK attack flow, filter by deployment model or terminal tactic (`Exfiltration`, `Lateral Movement`, `Impact`), and toggle the **Prioritization Lens**.
 >
 > **Temporary Node IDs**: Placeholder IDs in the graph and backlog below (e.g., `EF1`, `C1`, `EX1`, `DE5`) are temporary identifiers and should be replaced with canonical TRR IDs (`TRR<6HEX>`) in both this document and `confluence-attack-graph.html` as each TRR is researched.
 
