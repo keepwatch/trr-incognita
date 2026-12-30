@@ -17,6 +17,7 @@ upstream/
 env/*.env
 env/.env*
 env/*_state.json
+env/contributor.json
 *.local.json
 *.local.yaml
 

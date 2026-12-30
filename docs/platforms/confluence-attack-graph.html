@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confluence ATT&CK Attack-Path &amp; Prioritization Explorer</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --warning: #d97706;
+      --error: #dc2626;
+      --success: #059669;
+      --c1: #0284c7;
+      --c2: #7c3aed;
+      --c3: #0d9488;
+      --c4: #ea580c;
+      --c5: #db2777;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --border: #1f2937;
+        --fg: #f1f5f9;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --success: #10b981;
+        --c1: #38bdf8;
+        --c2: #a78bfa;
+        --c3: #2dd4bf;
+        --c4: #fb923c;
+        --c5: #f472b6;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+    .container { max-width: 1680px; margin: 0 auto; padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+    h2 { margin: 0; font-size: 15px; font-weight: 650; }
+    h3 { margin: 0; font-size: 12px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+    p { margin: 0; }
+    .muted { color: var(--muted); font-size: 12px; }
+    .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; font-size: 12px; }
+    .btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .btn {
+      font-family: inherit; font-size: 12px; padding: 5px 10px; border-radius: 6px;
+      border: 1px solid var(--border); background: transparent; color: var(--fg); cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn.active { border-color: var(--primary); background: var(--primary); color: var(--primary-fg); font-weight: 600; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 10px; margin-top: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); }
+    .tag { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; padding: 1px 6px; border-radius: 4px; font-weight: 600; }
+    .layout { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; }
+    @media (min-width: 1240px) {
+      .layout { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
+    }
+    .graph-wrap { overflow-x: auto; padding: 4px; }
+    svg { width: 100%; min-width: 1120px; height: auto; display: block; }
+    .node-group { cursor: pointer; transition: opacity 0.18s ease; }
+    .node-group:hover .node-rect { stroke-width: 2.5px; }
+    .edge-path { fill: none; transition: opacity 0.18s ease, stroke-width 0.18s ease; }
+    .dimmed { opacity: 0.13 !important; }
+    .highlighted-edge { stroke-width: 2.5px !important; opacity: 0.95 !important; }
+    .enablers-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 10px; }
+    @media (min-width: 760px) { .enablers-grid { grid-template-columns: 1fr 1fr; } }
+    .enabler-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .enabler-btn {
+      width: 100%; text-align: left; padding: 9px 10px; border-radius: 7px;
+      border: 1px solid var(--border); background: var(--bg); color: var(--fg); cursor: pointer;
+      transition: border-color 0.15s ease;
+    }
+    .enabler-btn:hover { border-color: var(--primary); }
+    .enabler-btn.selected { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 10%, var(--bg)); }
+    .enabler-btn.prio-lob { border-color: var(--warning); }
+    .enabler-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; }
+    .detail-box { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 10px; }
+    .detail-stack { display: flex; flex-direction: column; gap: 12px; }
+    .detail-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    ul { margin: 4px 0 0 0; padding-left: 18px; font-size: 12px; }
+    li { margin-bottom: 4px; }
+    .links-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .chip { font-size: 12px; padding: 2px 7px; border-radius: 5px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); cursor: pointer; }
+    .chip:hover { border-color: var(--primary); }
+    .toggle-label { display: flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; margin-left: auto; font-weight: 600; color: var(--fg); }
+    .swatch { display: inline-block; width: 11px; height: 11px; border-radius: 3px; border: 2px solid transparent; vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div>
+        <div class="title-row">
+          <h1>Confluence ATT&amp;CK Attack-Path &amp; Prioritization Explorer</h1>
+          <span class="badge">Cloud + Data Center • Preserved Platform Map</span>
+        </div>
+        <p class="muted" style="margin-top:4px;">
+          Discovery, PrivEsc, Execution, and Collection are all conditional/bypassable. Toggle the Prioritization Lens to separate Left-of-Boom &amp; Terminal Chokepoints from bypassable early-warning hops.
+        </p>
+      </div>
+      <button id="resetBtn" class="btn">Reset View</button>
+    </header>
+
+    <section class="card">
+      <div class="controls">
+        <div class="btn-group">
+          <span class="muted" style="font-weight:600;margin-right:2px;">Deployment:</span>
+          <button data-deploy="all" class="deploy-btn btn active">Both</button>
+          <button data-deploy="cloud" class="deploy-btn btn">Cloud Lab Focus</button>
+          <button data-deploy="dc" class="deploy-btn btn">Data Center</button>
+        </div>
+
+        <div class="btn-group">
+          <span class="muted" style="font-weight:600;margin-right:2px;">Terminal Tactic:</span>
+          <button data-goal="all" class="goal-btn btn active">All</button>
+          <button data-goal="TA0010" class="goal-btn btn">Exfiltration (TA0010)</button>
+          <button data-goal="TA0008" class="goal-btn btn">Lateral Movement (TA0008)</button>
+          <button data-goal="TA0040" class="goal-btn btn">Impact (TA0040)</button>
+        </div>
+
+        <label class="toggle-label">
+          <input id="prioToggle" type="checkbox" checked />
+          <span>Show Prioritization Lens</span>
+        </label>
+      </div>
+
+      <div class="legend">
+        <span><span class="swatch" style="border-color:var(--warning);background:color-mix(in srgb,var(--warning) 18%,transparent);"></span> Left-of-Boom Chokepoint</span>
+        <span><span class="swatch" style="border-color:var(--error);background:color-mix(in srgb,var(--error) 16%,transparent);"></span> Terminal Chokepoint</span>
+        <span><span class="tag" style="background:color-mix(in srgb,var(--c1) 18%,transparent);color:var(--c1);">Cloud</span> Cloud only</span>
+        <span><span class="tag" style="background:color-mix(in srgb,var(--c4) 18%,transparent);color:var(--c4);">DC</span> Data Center only</span>
+        <span><span class="tag" style="background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--fg);">Both</span> Shared</span>
+        <span id="statsBadge" style="margin-left:auto;font-family:ui-monospace,monospace;color:var(--fg);"></span>
+      </div>
+    </section>
+
+    <div class="layout">
+      <div style="display:flex;flex-direction:column;gap:16px;min-width:0;">
+        <div class="card" style="padding:8px;">
+          <div class="graph-wrap">
+            <svg id="graphSvg" viewBox="0 0 1450 760" role="img" aria-label="Confluence ATT&CK Attack Path Graph">
+              <defs>
+                <marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--muted)" opacity="0.6"></path>
+                </marker>
+                <marker id="arrow-highlight" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="var(--primary)"></path>
+                </marker>
+              </defs>
+              <g id="columnHeaders"></g>
+              <g id="terminalZones"></g>
+              <g id="edgesLayer"></g>
+              <g id="nodesLayer"></g>
+            </svg>
+          </div>
+        </div>
+
+        <section class="card">
+          <div style="padding-bottom:8px;border-bottom:1px solid var(--border);">
+            <h2>Cross-Cutting Enablers (Off-Path)</h2>
+            <p class="muted" style="margin-top:2px;">
+              Persistence and Defense Evasion / Impairment operate alongside the attack path rather than as mandatory inline steps. Click any card to inspect and highlight supported path nodes.
+            </p>
+          </div>
+          <div class="enablers-grid" id="enablersGrid"></div>
+        </section>
+      </div>
+
+      <aside class="card" id="detailPanel">
+        <div id="detailContent"></div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const COLUMNS = [
+      { id: 0, title: "POST-INITIAL ACCESS", sub: "Starting Posture", x: 14, w: 168, accent: "var(--muted)", optional: false },
+      { id: 1, title: "DISCOVERY", sub: "TA0007 (Optional)", x: 204, w: 182, accent: "var(--c1)", optional: true },
+      { id: 2, title: "PRIVILEGE ESCALATION", sub: "TA0004 (Low-Priv Only)", x: 408, w: 182, accent: "var(--warning)", optional: true },
+      { id: 3, title: "EXECUTION", sub: "TA0002 (On-Platform)", x: 612, w: 182, accent: "var(--c2)", optional: true },
+      { id: 4, title: "COLLECTION", sub: "TA0009 (Staging Only)", x: 816, w: 182, accent: "var(--c5)", optional: true },
+      { id: 5, title: "CREDENTIAL ACCESS", sub: "TA0006", x: 1020, w: 182, accent: "var(--c4)", optional: false },
+      { id: 6, title: "EXFIL / LAT MOV / IMPACT", sub: "TA0010 • TA0008 • TA0040", x: 1224, w: 212, accent: "var(--error)", optional: false }
+    ];
+
+    // prio: "lob" (Left-of-Boom chokepoint), "terminal" (Terminal chokepoint), "early" (Bypassable early-warning), null
+    const NODES = [
+      // Col 0: Post-Initial Access
+      {
+        id: "S1", col: 0, deploy: "both", tactic: "Post-Initial Access", prio: null, trr: null,
+        title: "Standard User", subtitle: "Cookie, SSO, API Token / PAT",
+        summary: "Valid authenticated user via stolen session cookie, SSO browser session, browser automation, Classic/Scoped API Token [Cloud], or PAT [DC]. Can pull known URLs/IDs directly without Discovery or Execution.",
+        mechanisms: ["Stolen session cookie / interactive click-ops / browser automation", "Classic (unscoped) or Scoped API Token [Cloud]", "Personal Access Token (PAT) [DC]"],
+        tierGate: "All tiers.",
+        telemetry: "Login/session events in Guard/IdP or DC access logs; API token activity requires Guard Premium / Cloud Enterprise.",
+        cloudVsDc: "Cloud classic tokens inherit full user permissions; DC PATs similarly inherit user permissions."
+      },
+      {
+        id: "S2", col: 0, deploy: "both", tactic: "Post-Initial Access", prio: null, trr: null,
+        title: "Space / Site Admin", subtitle: "Space or Confluence Admin",
+        summary: "Elevated Confluence posture (via click-ops, stolen admin cookie, or API token). Bypasses Discovery and Privilege Escalation directly into Execution, Export Staging, or destructive Impact.",
+        mechanisms: ["Space Admin (permissions, exports, trash purge, space automation)", "Confluence Admin (global perms, Marketplace/UPM, site backups)", "Org / Guard Admin [Cloud] (audit exclusions, service accounts)"],
+        tierGate: "Role boundaries exist across all tiers; Guard/Enterprise adds org-level audit controls.",
+        telemetry: "Admin mutations write to Confluence Product Audit Log (Standard+) and DC Audit Log.",
+        cloudVsDc: "DC System Admin can upload arbitrary Java plugins (UPM) for host RCE; Cloud admins remain inside SaaS boundaries."
+      },
+      {
+        id: "S3", col: 0, deploy: "both", tactic: "Post-Initial Access", prio: null, trr: null,
+        title: "3rd-Party App / OAuth", subtitle: "Forge, Connect, 3LO, App Link",
+        summary: "Compromised or over-privileged Marketplace app, OAuth 2.0 (3LO) integration, or Application Link holding broad Confluence scopes across spaces.",
+        mechanisms: ["Forge / Connect app with broad scopes [Cloud]", "OAuth 2.0 (3LO) token with offline_access [Cloud]", "DC Marketplace plugin or Application Link [DC]"],
+        tierGate: "All tiers; App Activity Logs require Guard Premium or Cloud Enterprise.",
+        telemetry: "App installs log to Product Audit Log; per-request App Activity requires Guard Premium / Cloud Enterprise [Cloud] or Tomcat logs [DC].",
+        cloudVsDc: "Cloud apps call scoped REST APIs; DC plugins execute native Java inside the server JVM."
+      },
+      {
+        id: "S4", col: 0, deploy: "both", tactic: "Post-Initial Access", prio: null, trr: null,
+        title: "Service Account / CI", subtitle: "Scoped SA Token or PAT",
+        summary: "Non-human automation account used by CI/CD or doc publishers. Often has broad engineering space access and lacks interactive login anomalies.",
+        mechanisms: ["Atlassian Cloud Service Account (mandatory scoped API token) [Cloud]", "Legacy bot user with classic API token [Cloud]", "Service account with long-lived PAT [DC]"],
+        tierGate: "Native Service Accounts on Cloud; API token usage logs require Guard Premium / Cloud Enterprise.",
+        telemetry: "Visible via API Token Activity (Guard Premium/Enterprise) or DC Tomcat access logs; blind spot if monitoring logins only.",
+        cloudVsDc: "Cloud native Service Accounts require scoped tokens; legacy bots and DC PATs are often unscoped."
+      },
+
+      // Col 1: Discovery (TA0007) — Optional / Bypassable
+      {
+        id: "D1", col: 1, deploy: "both", tactic: "Discovery (TA0007)", prio: "early", trr: null,
+        title: "CQL & Search Recon", subtitle: "CQL API & Keyword Hunting",
+        summary: "BYPASSABLE EARLY WARNING: Querying CQL via REST API or UI to find sensitive pages, attachments, comments, and secrets. Skipped if the attacker already knows target page URLs or space keys.",
+        mechanisms: ["CQL REST search across titles, body text, comments, attachments", "Keyword/secret hunting (AWS keys, kubeconfig, .env, passwords)", "Contributor, label, and date filtering"],
+        tierGate: "All tiers.",
+        telemetry: "BLIND SPOT: Read-only CQL searches are NOT recorded in the Confluence Product Audit Log. Requires Guard Premium/Enterprise API Token Activity or DC Tomcat access logs.",
+        cloudVsDc: "Same CQL semantics; DC exposes HTTP query strings in Tomcat access logs when enabled."
+      },
+      {
+        id: "D2", col: 1, deploy: "both", tactic: "Discovery (TA0007)", prio: "early", trr: null,
+        title: "Content & Container Enum", subtitle: "Spaces, Pages, History, DBs",
+        summary: "BYPASSABLE EARLY WARNING: Mapping spaces, page hierarchies, attachments, comments, Databases, Whiteboards, trash, and historical page versions.",
+        mechanisms: ["REST v2/v1 space, page, child, attachment, comment listing", "Page version history & space trash inspection", "Confluence Databases & Whiteboards discovery [Cloud]"],
+        tierGate: "Databases & Whiteboards are Cloud-only; core REST enumeration is all tiers.",
+        telemetry: "BLIND SPOT: Standard Product Audit Log omits content reads. Content Analytics (Premium/Enterprise) tracks UI views but can be bypassed by API calls.",
+        cloudVsDc: "Cloud adds Databases, Whiteboards, and Smart Links as additional content containers."
+      },
+      {
+        id: "D3", col: 1, deploy: "cloud", tactic: "Discovery (TA0007)", prio: "early", trr: null,
+        title: "Rovo AI Discovery", subtitle: "Cross-Space & Connector AI",
+        summary: "BYPASSABLE EARLY WARNING: Using Rovo (Atlassian Intelligence) to locate and synthesize sensitive docs or secrets across Confluence spaces and connected third-party SaaS apps.",
+        mechanisms: ["Natural-language search across Confluence & Teamwork Graph", "Smart Link cross-product discovery (Jira, Drive, Slack, etc.)"],
+        tierGate: "Cloud only (eligible Rovo plans; Rovo Security controls require Guard/Enterprise).",
+        telemetry: "Separate from Confluence Product Audit Log; visibility requires Guard / Rovo Security logging.",
+        cloudVsDc: "Cloud-native (DC 9.2+ can optionally connect to Teamwork Graph via Cloud Connectors)."
+      },
+      {
+        id: "D4", col: 1, deploy: "both", tactic: "Discovery (TA0007)", prio: "early", trr: null,
+        title: "Access & Config Recon", subtitle: "Users, Groups, Apps, Links",
+        summary: "BYPASSABLE EARLY WARNING: Enumerating Confluence users, groups, space permissions, installed apps, webhooks, Automation rules, and Application Links.",
+        mechanisms: ["User & group membership enumeration (T1087 / T1069)", "Space permission & page restriction inspection", "Installed Marketplace apps, webhooks & Application Links discovery"],
+        tierGate: "All tiers (some admin endpoints require Confluence Admin).",
+        telemetry: "Read-only config queries are absent from Product Audit Log; visible in DC access logs or Guard Premium API activity.",
+        cloudVsDc: "DC exposes additional system/plugin/directory metadata via admin UI and UPM."
+      },
+
+      // Col 2: Privilege Escalation (TA0004) — Low-Priv Only
+      {
+        id: "PE1", col: 2, deploy: "both", tactic: "Privilege Escalation (TA0004)", prio: "early", trr: null,
+        title: "Permission Escalation", subtitle: "Space, Page & Global Perms",
+        summary: "LOW-PRIV PATHS ONLY (bypassed by Admins): Expanding from a lower-privileged user/app/service account to Space Admin or Confluence Admin via misconfigured permissions or group/app scopes.",
+        mechanisms: ["Granting View/Export/Delete/Space Admin permissions (UI click-ops or API)", "Removing Page Restrictions on confidential subtrees", "Adding account/app to confluence-administrators"],
+        tierGate: "All tiers (Cloud Premium/Enterprise adds Admin Key for temporary elevated access).",
+        telemetry: "HIGH SIGNAL: Logged in Confluence Product Audit Log (Standard+) and DC Audit Log (Base/Advanced).",
+        cloudVsDc: "Cloud separates Space Admin, Confluence Admin, and Org Admin; DC uses Global Permissions & confluence-administrators."
+      },
+
+      // Col 3: Execution (TA0002) — Optional On-Platform Logic
+      {
+        id: "EX1", col: 3, deploy: "cloud", tactic: "Execution (TA0002)", prio: "lob", trr: "P3 (New ATT&CK Candidate)",
+        title: "Automation Rules", subtitle: "On-Platform Event/Cron Logic",
+        summary: "LEFT-OF-BOOM CHOKEPOINT [P3]: Creating or editing Confluence Automation rules to execute on-platform workflows (driving outbound webhooks EF4 or bulk destruction IM1).",
+        mechanisms: ["Event-triggered rules (page published/edited) → Send Web Request", "Scheduled rules → bulk archive, delete, or permission/owner changes", "Cross-product triggers into Jira / external webhooks"],
+        tierGate: "Cloud Premium & Enterprise (limited runs on Standard; Space Admin for space rules, Confluence Admin for global rules).",
+        telemetry: "Logs to per-rule Automation Audit Log + Confluence Product Audit Log (rule creation/edits)—often uncollected in SIEMs.",
+        cloudVsDc: "Cloud-native. Equivalent in DC requires third-party apps (e.g., ScriptRunner)."
+      },
+      {
+        id: "EX2", col: 3, deploy: "both", tactic: "Execution (TA0002)", prio: "lob", trr: "P10 (New ATT&CK Candidate)",
+        title: "App / OAuth Execution", subtitle: "Forge, Connect, 3LO, Links",
+        summary: "LEFT-OF-BOOM CHOKEPOINT [P10]: Executing logic through an installed Forge/Connect app, OAuth 2.0 (3LO) integration, or Application Link under broad app scopes.",
+        mechanisms: ["Custom or compromised Forge / Connect app executing scoped API calls [Cloud]", "OAuth 2.0 (3LO) app invoking Confluence REST APIs [Cloud]", "Cross-product execution via Application Links [Both]"],
+        tierGate: "All tiers (site app install requires Confluence Admin; 3LO user consent often available unless blocked by Guard).",
+        telemetry: "App installs log to Product Audit Log; per-request App Activity Logs require Guard Premium / Cloud Enterprise.",
+        cloudVsDc: "Cloud apps execute via sandboxed Forge/Connect APIs; DC plugins execute directly in the server JVM (EX4)."
+      },
+      {
+        id: "EX3", col: 3, deploy: "cloud", tactic: "Execution (TA0002)", prio: "lob", trr: "P11 (New ATT&CK Candidate)",
+        title: "Rovo Agent Execution", subtitle: "Autonomous AI & Prompt Abuse",
+        summary: "LEFT-OF-BOOM [P11]: Triggering Rovo Agents or indirect prompt injection embedded in a Confluence page to autonomously query spaces and invoke URL-fetch / connected tools.",
+        mechanisms: ["Autonomous multi-step Rovo Agent workflows across spaces", "Indirect prompt injection via page content triggering Rovo URL-fetch exfil"],
+        tierGate: "Cloud only (Rovo enabled; Rovo Security controls require Guard/Enterprise).",
+        telemetry: "Minimal visibility in classic Confluence Audit Logs; requires Rovo/Guard AI security monitoring.",
+        cloudVsDc: "Cloud-only capability."
+      },
+      {
+        id: "EX4", col: 3, deploy: "dc", tactic: "Execution (TA0002)", prio: "lob", trr: "DC-Only (T1059 / T1505)",
+        title: "Plugin / Macro RCE", subtitle: "UPM .jar, User Macros, Groovy",
+        summary: "LEFT-OF-BOOM CHOKEPOINT [DC-ONLY]: Executing arbitrary server-side code on the Confluence host via UPM .jar/.obr upload, Velocity User Macros, or ScriptRunner Groovy.",
+        mechanisms: ["UPM malicious .jar/.obr plugin upload (System Admin → instant OS RCE)", "User Macro Velocity template execution", "ScriptRunner / Groovy script console execution"],
+        tierGate: "Confluence Data Center only (requires System Admin or Macro/ScriptRunner admin).",
+        telemetry: "UPM plugin upload logs in DC Audit Log (Advanced/Full) & app logs; OS execution visible only to host EDR.",
+        cloudVsDc: "Impossible on Cloud; the primary host-takeover vector on Data Center."
+      },
+
+      // Col 4: Collection (TA0009) — On-Platform Staging Only
+      {
+        id: "C1", col: 4, deploy: "both", tactic: "Collection (TA0009)", prio: "lob", trr: "P2 (T1213.001)",
+        title: "Native Export Staging", subtitle: "Space XML/HTML/PDF & Site ZIP",
+        summary: "LEFT-OF-BOOM CHOKEPOINT [P2]: Invoking Confluence's built-in export jobs to stage pages, spaces (HTML/XML/PDF/CSV), or the complete site (Cloud Backup Manager / DC XML backup) into an archive before download (EF2).",
+        mechanisms: ["Page / subtree Export to PDF or Word", "Space Export to HTML, XML, PDF, or CSV (bundles attachments)", "Full Site Backup Export (Confluence Admin — full tenant archive)"],
+        tierGate: "All tiers; Space/Page export audit events logged in Cloud Product/Org Audit Logs.",
+        telemetry: "HIGH SIGNAL: Space and Site export job creation generates explicit Audit Log records BEFORE download completes.",
+        cloudVsDc: "Cloud Backup Manager is throttled (1 export per 24–48h); DC allows immediate XML site backups."
+      },
+      {
+        id: "C2", col: 4, deploy: "dc", tactic: "Collection (TA0009)", prio: null, trr: "DC-Only (T1005)",
+        title: "Host DB & FS Staging", subtitle: "SQL Dump & attachments/ Archive",
+        summary: "[DC ONLY] Post-RCE on-host staging: dumping the Confluence SQL database (CONTENT, BODYCONTENT) and archiving local home/attachments/ or backups/ on disk before exfiltration.",
+        mechanisms: ["SQL dump of page bodies and comments", "Archiving local home/attachments/ and home/backups/ on disk"],
+        tierGate: "Confluence Data Center only (post-RCE via EX4).",
+        telemetry: "Completely bypasses Confluence application telemetry; visible only via DB audit logs and host EDR.",
+        cloudVsDc: "Data Center only."
+      },
+
+      // Col 5: Credential Access (TA0006)
+      {
+        id: "CA1", col: 5, deploy: "both", tactic: "Credential Access (TA0006)", prio: "terminal", trr: "P7 (T1552.001)",
+        title: "Secrets in Docs & History", subtitle: "Cloud/CI/DB Keys & Passwords",
+        summary: "BRIDGE CHOKEPOINT [P7]: Extracting external credentials stored in Confluence pages, attachments (.env, .pem, .xlsx), comments, or historical page versions—fueling Lateral Movement into cloud/CI/DBs.",
+        mechanisms: ["Harvesting AWS/GCP/Azure keys, SSH keys, kubeconfigs, DB passwords", "Extracting secrets from attachments (.env, .pem, .xlsx, .zip)", "Recovering redacted secrets from historical page versions"],
+        tierGate: "All tiers (Atlassian Guard Detect offers optional secret-scanning alerts on Guard Premium).",
+        telemetry: "Inherits read blind spots (D1/D2); detection relies on Guard Detect, Guard Premium API Token Activity, or downstream credential use.",
+        cloudVsDc: "Core knowledge-base secret harvesting is identical on Cloud and DC."
+      },
+      {
+        id: "CA2", col: 5, deploy: "both", tactic: "Credential Access (TA0006)", prio: null, trr: null,
+        title: "Integration & Hook Creds", subtitle: "Automation Headers, App Links",
+        summary: "Extracting outbound credentials embedded inside Confluence Automation rules (Send Web Request auth headers), webhook configs, Application Links, or third-party macro settings.",
+        mechanisms: ["Inspecting Automation 'Send Web Request' auth headers & tokens [Cloud]", "Extracting App Link, OAuth, or macro integration secrets [Both]"],
+        tierGate: "Automation is Cloud Premium/Enterprise; App Links/macros are Cloud + DC.",
+        telemetry: "Read access to integration configs is rarely logged; requires admin-config monitoring.",
+        cloudVsDc: "Cloud Automation rules frequently embed static Bearer/API keys in webhook headers."
+      },
+      {
+        id: "CA3", col: 5, deploy: "dc", tactic: "Credential Access (TA0006)", prio: null, trr: "DC-Only (T1552)",
+        title: "cfg.xml & DB Hashes", subtitle: "DB Creds, Keys, CWD_USER",
+        summary: "[DC ONLY] Reading confluence.cfg.xml (database credentials, encryption keys, cluster secrets) and dumping CWD_USER password hashes from the local database post-RCE.",
+        mechanisms: ["Reading confluence.cfg.xml from Confluence home directory", "Dumping CWD_USER / directory credentials from SQL DB"],
+        tierGate: "Confluence Data Center only (post-RCE via EX4).",
+        telemetry: "Host-level file read / DB query only; zero Confluence audit log entries.",
+        cloudVsDc: "Data Center only."
+      },
+
+      // Col 6: Terminal Objective Tactics
+      {
+        id: "EF1", col: 6, deploy: "both", tactic: "Exfiltration (TA0010)", goalGroup: "TA0010", prio: "terminal", trr: "P1 (New ATT&CK Candidate)",
+        title: "Direct API / UI Data Pull", subtitle: "REST Pages, Files, History, DBs",
+        summary: "TERMINAL CHOKEPOINT [P1] (SKIPS COLLECTION): Because Discovery, PrivEsc, Execution, and Collection can all be bypassed when a target is known, direct REST API/UI reads are the unavoidable exfil surface. Distinct from Collection (T1213.001).",
+        mechanisms: ["Paginated REST v2/v1 page, comment, and Database reads", "Direct binary attachment downloads (/download/attachments/...)", "Browser/Playwright scraping of pages, old versions & trash directly to attacker host"],
+        tierGate: "All tiers.",
+        telemetry: "MAJOR BLIND SPOT on Standard/Free Cloud (no Product Audit Log entry). Requires Guard Premium/Enterprise API Token Activity or DC Tomcat access logs.",
+        cloudVsDc: "Identical HTTPS pull model; DC logs every HTTP GET in Tomcat access logs when collected."
+      },
+      {
+        id: "EF2", col: 6, deploy: "both", tactic: "Exfiltration (TA0010)", goalGroup: "TA0010", prio: null, trr: null,
+        title: "Staged Export Download", subtitle: "Download Space/Site ZIP or Dump",
+        summary: "Downloading the server-side packaged archive staged in Collection (C1 Space/Site Export ZIP or C2 DC host DB/FS dump). Prefer left-of-boom detection at C1.",
+        mechanisms: ["Downloading generated Space Export HTML/XML/PDF ZIP", "Downloading Cloud Backup Manager Site Export archive", "Exfiltrating staged DB/attachments archive from DC host [DC]"],
+        tierGate: "All tiers.",
+        telemetry: "Export generation is strongly logged in C1; download itself is visible in Guard Premium / DC access logs.",
+        cloudVsDc: "Cloud download is via signed Atlassian URL; DC allows HTTP download or direct OS egress."
+      },
+      {
+        id: "EF3", col: 6, deploy: "both", tactic: "Exfiltration (TA0010)", goalGroup: "TA0010", prio: null, trr: null,
+        title: "Public Link / Anon Pull", subtitle: "Unauthenticated External Pull",
+        summary: "SKIPS COLLECTION: Retrieving Confluence content anonymously via Public Links [Cloud] or Anonymous Spaces [Both]. Prefer left-of-boom detection at DE5 (exposure toggle).",
+        mechanisms: ["Fetching pages via unauthenticated Public Link URLs [Cloud]", "Scraping anonymously exposed spaces without credentials [Both]"],
+        tierGate: "Public Links are Cloud-only; Anonymous Spaces are Cloud + DC.",
+        telemetry: "If toggled by the attacker, DE5 logs to Product Audit Log; anonymous download attribution itself is minimal.",
+        cloudVsDc: "Public Links enable surgical single-page exfil on Cloud without exposing an entire space."
+      },
+      {
+        id: "EF4", col: 6, deploy: "cloud", tactic: "Exfiltration (TA0010)", goalGroup: "TA0010", prio: "terminal", trr: "P6 (T1567)",
+        title: "Webhook / Rovo Push", subtitle: "Automation Hook or AI URL-Fetch",
+        summary: "TERMINAL CHOKEPOINT [P6] (SKIPS COLLECTION): Confluence pushes data directly to an attacker endpoint via Automation 'Send Web Request' or Rovo URL-fetch.",
+        mechanisms: ["Confluence Automation 'Send Web Request' POSTing page bodies/smart values", "Rovo indirect prompt injection appending tenant data to attacker URL fetches"],
+        tierGate: "Cloud Premium/Enterprise (Automation) & Rovo-enabled Cloud plans.",
+        telemetry: "MAJOR BLIND SPOT: Outbound Automation webhook payloads and Rovo URL-fetch egress are poorly covered in standard SIEM feeds.",
+        cloudVsDc: "Cloud-native outbound egress channels."
+      },
+      {
+        id: "LM1", col: 6, deploy: "both", tactic: "Lateral Movement (TA0008)", goalGroup: "TA0008", prio: null, trr: null,
+        title: "Cloud / SaaS Cred Pivot", subtitle: "Use Harvested Keys & Runbooks",
+        summary: "Using credentials, cloud IAM keys, SSH keys, or internal tokens harvested in CA1/CA2/CA3 to pivot into AWS/GCP/Azure, CI/CD, Git repos, or corporate SaaS.",
+        mechanisms: ["Authenticating to cloud/CI/CD/DBs using secrets extracted from Confluence", "Using internal runbooks & architecture diagrams to target high-value systems"],
+        tierGate: "All tiers.",
+        telemetry: "Requires correlating Confluence secret discovery/reads with downstream identity or cloud provider logs.",
+        cloudVsDc: "Identical cross-environment pivot path."
+      },
+      {
+        id: "LM2", col: 6, deploy: "both", tactic: "Lateral Movement (TA0008)", goalGroup: "TA0008", prio: null, trr: null,
+        title: "App Link & Rovo Pivot", subtitle: "Jira, Bitbucket, Connected SaaS",
+        summary: "Pivoting laterally into linked Atlassian products (Jira, Bitbucket) or third-party SaaS connectors via Application Links, shared OAuth/API tokens, Automation, or Rovo connectors.",
+        mechanisms: ["Cross-product API calls via Classic API Token or App Links", "Rovo connected third-party SaaS (Drive, Slack, M365) traversal [Cloud]"],
+        tierGate: "App Links & tokens: all tiers; Rovo connectors: Cloud.",
+        telemetry: "Requires cross-product Guard/Atlassian Audit Log correlation.",
+        cloudVsDc: "Cloud adds Rovo Teamwork Graph connectors; both support Jira/Bitbucket App Links."
+      },
+      {
+        id: "LM3", col: 6, deploy: "dc", tactic: "Lateral Movement (TA0008)", goalGroup: "TA0008", prio: null, trr: null,
+        title: "Host Network Pivot", subtitle: "Internal Corp Net from DC Server",
+        summary: "[DC ONLY] Pivoting from the compromised Confluence Data Center server into the internal corporate network, database subnet, or LDAP/AD infrastructure.",
+        mechanisms: ["Internal network scanning & lateral movement from Confluence host", "Abusing host IAM role / instance metadata / DB credentials from cfg.xml"],
+        tierGate: "Confluence Data Center only.",
+        telemetry: "Network flow logs, NDR, host EDR—outside Confluence telemetry.",
+        cloudVsDc: "Data Center only."
+      },
+      {
+        id: "IM1", col: 6, deploy: "both", tactic: "Impact (TA0040)", goalGroup: "TA0040", prio: "terminal", trr: "P5 (T1485)",
+        title: "Delete & Trash Purge", subtitle: "Bulk Wipe, Purge, History Erase",
+        summary: "CHEAP HIGH-SIGNAL TERMINAL CHOKEPOINT [P5]: Irreversible destruction via bulk page/space deletion, Space Trash Purge, and Page Version History deletion (T1485).",
+        mechanisms: ["Bulk page/attachment deletion via UI, REST API, or Automation", "Purging Space Trash (irreversible deletion)", "Deleting entire Spaces or purging historical versions"],
+        tierGate: "All tiers (Trash Purge & Space Delete require Space Admin).",
+        telemetry: "HIGH SIGNAL: Space deletions and trash purges log to Product Audit Log (Standard+) and DC Audit Log.",
+        cloudVsDc: "Very similar across Cloud and DC."
+      },
+      {
+        id: "IM2", col: 6, deploy: "dc", tactic: "Impact (TA0040)", goalGroup: "TA0040", prio: null, trr: "DC-Only",
+        title: "Host DB / FS Wipe", subtitle: "Drop SQL DB or Encrypt Server",
+        summary: "[DC ONLY] Irreversible destruction or ransomware encryption of the Confluence host filesystem, local backups, and underlying SQL database post-RCE.",
+        mechanisms: ["Dropping/corrupting Confluence SQL database", "Wiping or encrypting home/attachments/ and home/backups/"],
+        tierGate: "Confluence Data Center only.",
+        telemetry: "Host EDR and database audit logs only.",
+        cloudVsDc: "Data Center only."
+      }
+    ];
+
+    const ENABLERS = [
+      {
+        id: "P1", group: "Persistence (TA0003)", deploy: "cloud", prio: "lob", trr: "P9 (T1098.001)",
+        title: "API & Service Account Token Minting", subtitle: "Classic/Scoped API Tokens & SA Tokens (T1098.001)",
+        supports: ["S1", "S2", "S4", "EF1", "C1", "IM1"],
+        summary: "OFF-PATH PERSISTENCE [P9]: Minting long-lived Classic (unscoped) or Scoped API tokens—or Service Account tokens—to maintain headless, scriptable access that survives interactive SSO/browser session revocation.",
+        mechanisms: ["Creating Classic (unscoped) API Token from user profile", "Creating Scoped API Token or Service Account credential"],
+        tierGate: "All Cloud tiers; token creation/usage audit logs require Guard Premium or Cloud Enterprise.",
+        telemetry: "Token creation logs in Org Audit Log (Guard); token usage is a blind spot on Standard/Free Cloud.",
+        cloudVsDc: "Cloud equivalent of DC PATs (P2)."
+      },
+      {
+        id: "P2", group: "Persistence (TA0003)", deploy: "dc", prio: null, trr: "DC-Only",
+        title: "Personal Access Token (PAT) Minting", subtitle: "Long-Lived Bearer PATs (T1098.001)",
+        supports: ["S1", "S2", "S4", "EF1", "C1", "IM1"],
+        summary: "Minting Personal Access Tokens on Confluence Data Center to retain direct API access independent of interactive login sessions.",
+        mechanisms: ["Creating PAT via user profile or REST API with max expiry"],
+        tierGate: "Confluence Data Center 7.9+.",
+        telemetry: "PAT creation logs in DC Audit Log; API calls appear in Tomcat access logs.",
+        cloudVsDc: "DC equivalent of Cloud API Tokens (P1)."
+      },
+      {
+        id: "P3", group: "Persistence (TA0003)", deploy: "both", prio: "lob", trr: null,
+        title: "Rogue App / OAuth 3LO Implant", subtitle: "Forge, Connect, OAuth Refresh Token, DC Plugin",
+        supports: ["S3", "EX2", "EX4", "EF1"],
+        summary: "Installing a malicious Forge/Connect app, authorizing an OAuth 2.0 (3LO) app with offline_access, or uploading a persistent DC plugin to keep broad API/server access.",
+        mechanisms: ["Custom Forge/Connect app install [Cloud]", "OAuth 2.0 3LO offline_access consent [Cloud]", "Persistent UPM .jar plugin or backdoor local user [DC]"],
+        tierGate: "All tiers; App Activity Logs & OAuth consent auditing require Guard Premium / Cloud Enterprise.",
+        telemetry: "Site app installs log to Product Audit Log; user-consented 3LO OAuth apps are frequently missed without Guard.",
+        cloudVsDc: "Cloud apps persist via API scopes; DC plugins persist in the server JVM."
+      },
+      {
+        id: "P4", group: "Persistence (TA0003)", deploy: "cloud", prio: null, trr: null,
+        title: "Persistent Automation Trigger", subtitle: "Event-Driven Background Rules (T1546)",
+        supports: ["EX1", "EF4", "IM1"],
+        summary: "Leaving a Confluence Automation rule active so future sensitive page edits or creations are automatically pushed to an external webhook even after session revocation.",
+        mechanisms: ["Event-triggered rule (Page Published/Edited → Send Web Request)", "Scheduled recurring rule"],
+        tierGate: "Cloud Premium & Enterprise.",
+        telemetry: "Visible in Automation Audit Log and Product Audit Log (rule creation).",
+        cloudVsDc: "Cloud-native."
+      },
+      {
+        id: "DE1", group: "Defense Evasion / Impairment (TA0005)", deploy: "cloud", prio: null, trr: null,
+        title: "Audit Log Exclusions & Webhook Disable", subtitle: "Guard Event Exclusion / SIEM Disruption (T1562.008)",
+        supports: ["PE1", "C1", "IM1"],
+        summary: "Using Org/Guard Admin privileges to add Audit Log Event Exclusions or disable SIEM Audit Log Webhooks before performing noisy exports, permission changes, or sabotage.",
+        mechanisms: ["Adding event exclusions in Atlassian Guard Audit Log settings", "Disabling or redirecting Audit Log Webhooks"],
+        tierGate: "Cloud Enterprise or Atlassian Guard Premium (Org Admin).",
+        telemetry: "Meta-audit config change is logged; SIEM heartbeat/drop alerting is essential.",
+        cloudVsDc: "Cloud blocks deleting past audit rows, so attackers impair forward collection."
+      },
+      {
+        id: "DE2", group: "Defense Evasion / Impairment (TA0005)", deploy: "dc", prio: null, trr: "DC-Only",
+        title: "DC Audit Downgrade & Log Tampering", subtitle: "Coverage Level Off / Local Log Wipe (T1562 / T1070)",
+        supports: ["EX4", "C2", "IM2"],
+        summary: "Lowering DC Audit Log coverage (Full → Basic/Off) via Admin UI, or directly modifying/deleting Tomcat access logs and application logs on disk post-RCE.",
+        mechanisms: ["Downgrading DC Audit Log coverage level", "Deleting or altering local Tomcat/Confluence logs via host RCE"],
+        tierGate: "Confluence Data Center (System Admin / Host RCE).",
+        telemetry: "Audit coverage downgrade logs a single config event; host log tampering requires off-box SIEM forwarding.",
+        cloudVsDc: "Data Center only."
+      },
+      {
+        id: "DE3", group: "Defense Evasion / Impairment (TA0005)", deploy: "cloud", prio: null, trr: null,
+        title: "Read-Telemetry & Analytics Bypass", subtitle: "API Reads Evading Product Audit & View Counts",
+        supports: ["D1", "D2", "CA1", "EF1"],
+        summary: "Preferring direct REST API content/CQL/history reads over UI browsing and Space Exports to evade both the standard Confluence Product Audit Log and UI-focused Content Analytics.",
+        mechanisms: ["Direct REST API scraping instead of Space/Site Export", "Querying CQL and version history directly via API"],
+        tierGate: "Effective on all tiers without Guard Premium/Enterprise API Token Activity monitoring.",
+        telemetry: "Exploits native Confluence Cloud logging gaps; mitigated by Guard Premium/Enterprise API Token Activity.",
+        cloudVsDc: "Much stronger stealth advantage on Cloud than DC (where Tomcat access logs capture HTTP GETs)."
+      },
+      {
+        id: "DE4", group: "Defense Evasion / Impairment (TA0005)", deploy: "both", prio: null, trr: null,
+        title: "Version History & Trash Erasure", subtitle: "Deleting Page Versions to Hide Tampering (T1070)",
+        supports: ["EX3", "IM1"],
+        summary: "Deleting specific page versions or purging trash after injecting malicious prompts/links or staging content to remove forensic artifacts from Confluence.",
+        mechanisms: ["Deleting individual page versions via REST API / UI", "Purging Space Trash after staging/removing pages"],
+        tierGate: "All tiers (requires Space Admin / delete-version permission).",
+        telemetry: "Trash purge and version deletions write to Product Audit Log (Standard+) / DC Audit Log.",
+        cloudVsDc: "Consistent across Cloud and DC."
+      },
+      {
+        id: "DE5", group: "Defense Evasion / Impairment (TA0005)", deploy: "both", prio: "lob", trr: "P4 (T1562 / New ATT&CK)",
+        title: "Public Link & Anonymous Exposure", subtitle: "Weakening Access Controls for External Pull (T1562)",
+        supports: ["EF3"],
+        summary: "LEFT-OF-BOOM PRECURSOR [P4]: Weakening Confluence's auth boundary by enabling Public Links [Cloud] or Anonymous Access [Both] so content can be pulled externally without credentials.",
+        mechanisms: ["Enabling per-page Public Links [Cloud] (often usable by standard users)", "Enabling Anonymous Access at site and space level [Both]"],
+        tierGate: "Public Links are Cloud-only (toggleable by Confluence Admin); Anonymous Access is Cloud + DC.",
+        telemetry: "HIGH SIGNAL: Public Link creation and Anonymous Access changes log directly to Confluence Product Audit Log.",
+        cloudVsDc: "Public Links expose individual pages on Cloud; DC uses Space-level Anonymous Access."
+      },
+      {
+        id: "DE6", group: "Defense Evasion / Impairment (TA0005)", deploy: "both", prio: "lob", trr: "P8 (T1531)",
+        title: "Admin & Space Permission Lockout", subtitle: "Revoking Defender Access Before/During Impact (T1531)",
+        supports: ["IM1", "C1"],
+        summary: "LEFT-OF-BOOM PRECURSOR [P8]: Stripping Space Permissions, applying restrictive Page Restrictions, or removing admins from confluence-administrators to impair defender response before/during Impact.",
+        mechanisms: ["Removing legitimate admins/users from Space Permissions", "Applying restrictive Page Restrictions across target trees", "Removing admins from confluence-administrators"],
+        tierGate: "All tiers.",
+        telemetry: "HIGH SIGNAL: Permission and group changes write directly to Product/Org Audit Logs and DC Audit Log.",
+        cloudVsDc: "Same core mechanism; Cloud Org Admin can recover site admin access."
+      }
+    ];
+
+    const EDGES = [
+      // S -> D (Discovery — optional)
+      ["S1", "D1"], ["S1", "D2"], ["S1", "D3"], ["S1", "D4"],
+      ["S2", "D1"], ["S2", "D2"], ["S2", "D4"],
+      ["S3", "D1"], ["S3", "D2"], ["S3", "D4"],
+      ["S4", "D1"], ["S4", "D2"], ["S4", "D4"],
+      // Direct bypass of Discovery (known URL / page ID / space key)
+      ["S1", "EF1"], ["S3", "EF1"], ["S4", "EF1"],
+      // S2 (Admin) bypasses Discovery & PrivEsc
+      ["S2", "EX1"], ["S2", "EX4"], ["S2", "C1"], ["S2", "IM1"],
+      // S3 (App) direct to App Execution
+      ["S3", "EX2"],
+      // D -> PE1 (Low-priv escalation path)
+      ["D4", "PE1"],
+      // D -> EX
+      ["D3", "EX3"], ["D4", "EX1"], ["D4", "EX2"], ["D4", "EX4"],
+      // D -> C
+      ["D2", "C1"],
+      // D -> CA
+      ["D1", "CA1"], ["D2", "CA1"], ["D3", "CA1"], ["D4", "CA2"],
+      // D -> Terminal
+      ["D1", "EF1"], ["D2", "EF1"], ["D2", "EF3"], ["D2", "IM1"],
+      // PE1 -> Execution, Collection, or direct Terminal
+      ["PE1", "EX1"], ["PE1", "EX2"], ["PE1", "EX4"],
+      ["PE1", "C1"],
+      ["PE1", "EF1"], ["PE1", "IM1"],
+      // EX -> Collection / Cred Access / Terminal
+      ["EX1", "EF4"], ["EX1", "LM2"], ["EX1", "IM1"],
+      ["EX2", "EF1"], ["EX2", "LM2"], ["EX2", "IM1"],
+      ["EX3", "CA1"], ["EX3", "EF4"], ["EX3", "LM2"],
+      ["EX4", "C2"], ["EX4", "CA3"], ["EX4", "LM3"], ["EX4", "IM2"],
+      // C -> Cred Access / Terminal
+      ["C1", "EF2"],
+      ["C2", "CA3"], ["C2", "EF2"],
+      // CA -> Exfil & Lateral Movement
+      ["CA1", "EF1"], ["CA1", "LM1"],
+      ["CA2", "LM1"], ["CA2", "LM2"],
+      ["CA3", "EF1"], ["CA3", "LM1"], ["CA3", "LM3"]
+    ];
+
+    const state = {
+      deploy: "all",
+      goal: "all",
+      showPrio: true,
+      selectedId: "EF1",
+      selectedKind: "node"
+    };
+
+    const nodeMap = Object.fromEntries(NODES.map(n => [n.id, n]));
+    const enablerMap = Object.fromEntries(ENABLERS.map(e => [e.id, e]));
+
+    const TOP_OFFSET = 64;
+    const USABLE_H = 678;
+
+    for (let colIdx = 0; colIdx <= 5; colIdx++) {
+      const colNodes = NODES.filter(n => n.col === colIdx);
+      const col = COLUMNS[colIdx];
+      const h = 76;
+      const gap = colNodes.length > 1 ? Math.min(36, (USABLE_H - colNodes.length * h) / (colNodes.length - 1)) : 0;
+      const totalH = colNodes.length * h + (colNodes.length - 1) * gap;
+      const startY = TOP_OFFSET + (USABLE_H - totalH) / 2;
+      colNodes.forEach((n, i) => {
+        n.x = col.x;
+        n.y = startY + i * (h + gap);
+        n.w = col.w;
+        n.h = h;
+      });
+    }
+
+    const TERMINAL_ZONES = [
+      { tactic: "TA0010", label: "EXFILTRATION (TA0010)", color: "var(--c1)", ids: ["EF1", "EF2", "EF3", "EF4"] },
+      { tactic: "TA0008", label: "LATERAL MOVEMENT (TA0008)", color: "var(--c3)", ids: ["LM1", "LM2", "LM3"] },
+      { tactic: "TA0040", label: "IMPACT (TA0040)", color: "var(--error)", ids: ["IM1", "IM2"] }
+    ];
+    let curY = TOP_OFFSET;
+    const col6 = COLUMNS[6];
+    TERMINAL_ZONES.forEach(z => {
+      z.x = col6.x - 4;
+      z.y = curY;
+      z.w = col6.w + 8;
+      let innerY = curY + 23;
+      z.ids.forEach(id => {
+        const n = nodeMap[id];
+        n.x = col6.x;
+        n.y = innerY;
+        n.w = col6.w;
+        n.h = 58;
+        innerY += 64;
+      });
+      z.h = innerY - curY + 2;
+      curY = innerY + 14;
+    });
+
+    function isDeployVisible(item) {
+      if (state.deploy === "all") return true;
+      if (state.deploy === "cloud") return item.deploy === "both" || item.deploy === "cloud";
+      if (state.deploy === "dc") return item.deploy === "both" || item.deploy === "dc";
+      return true;
+    }
+
+    function getUpstream(targetIds, allowed) {
+      const visited = new Set(targetIds);
+      const q = [...targetIds];
+      while (q.length) {
+        const cur = q.shift();
+        for (const [u, v] of EDGES) {
+          if (v === cur && allowed.has(u) && !visited.has(u)) {
+            visited.add(u);
+            q.push(u);
+          }
+        }
+      }
+      return visited;
+    }
+
+    function getDownstream(sourceIds, allowed) {
+      const visited = new Set(sourceIds);
+      const q = [...sourceIds];
+      while (q.length) {
+        const cur = q.shift();
+        for (const [u, v] of EDGES) {
+          if (u === cur && allowed.has(v) && !visited.has(v)) {
+            visited.add(v);
+            q.push(v);
+          }
+        }
+      }
+      return visited;
+    }
+
+    function computeActiveSets() {
+      const deployAllowed = new Set(NODES.filter(isDeployVisible).map(n => n.id));
+      let activeNodes = new Set(deployAllowed);
+
+      if (state.goal !== "all") {
+        const targets = NODES.filter(n => n.goalGroup === state.goal && deployAllowed.has(n.id)).map(n => n.id);
+        activeNodes = getUpstream(targets, deployAllowed);
+      }
+
+      let highlightNodes = new Set(activeNodes);
+      let highlightEdges = new Set();
+
+      if (state.selectedId && state.selectedKind === "node" && activeNodes.has(state.selectedId)) {
+        const up = getUpstream([state.selectedId], activeNodes);
+        const down = getDownstream([state.selectedId], activeNodes);
+        highlightNodes = new Set([...up, ...down]);
+        EDGES.forEach(([u, v], idx) => {
+          if ((up.has(u) && up.has(v)) || (down.has(u) && down.has(v))) highlightEdges.add(idx);
+        });
+      } else if (state.selectedId && state.selectedKind === "enabler" && enablerMap[state.selectedId]) {
+        const sup = enablerMap[state.selectedId].supports.filter(id => activeNodes.has(id));
+        highlightNodes = new Set(sup);
+        EDGES.forEach(([u, v], idx) => {
+          if (highlightNodes.has(u) && highlightNodes.has(v)) highlightEdges.add(idx);
+        });
+      } else {
+        EDGES.forEach(([u, v], idx) => {
+          if (activeNodes.has(u) && activeNodes.has(v)) highlightEdges.add(idx);
+        });
+      }
+
+      return { activeNodes, highlightNodes, highlightEdges };
+    }
+
+    function svgEl(tag, attrs = {}) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      return el;
+    }
+
+    function deployBadgeStyle(deploy) {
+      if (deploy === "cloud") return { label: "Cloud", fg: "var(--c1)" };
+      if (deploy === "dc") return { label: "DC", fg: "var(--c4)" };
+      return { label: "Both", fg: "var(--muted)" };
+    }
+
+    function renderGraph() {
+      const headersG = document.getElementById("columnHeaders");
+      const zonesG = document.getElementById("terminalZones");
+      const edgesG = document.getElementById("edgesLayer");
+      const nodesG = document.getElementById("nodesLayer");
+      headersG.innerHTML = "";
+      zonesG.innerHTML = "";
+      edgesG.innerHTML = "";
+      nodesG.innerHTML = "";
+
+      const { activeNodes, highlightNodes, highlightEdges } = computeActiveSets();
+
+      COLUMNS.forEach(col => {
+        headersG.appendChild(svgEl("rect", {
+          x: col.x, y: 10, width: col.w, height: 40, rx: 6,
+          fill: "var(--bg)", stroke: "var(--border)", "stroke-width": 1,
+          "stroke-dasharray": col.optional ? "4 3" : "none"
+        }));
+        const t1 = svgEl("text", {
+          x: col.x + col.w / 2, y: 26, "text-anchor": "middle",
+          fill: "var(--fg)", "font-size": "12", "font-weight": "700"
+        });
+        t1.textContent = col.title;
+        headersG.appendChild(t1);
+
+        const t2 = svgEl("text", {
+          x: col.x + col.w / 2, y: 42, "text-anchor": "middle",
+          fill: "var(--muted)", "font-size": "12"
+        });
+        t2.textContent = col.sub;
+        headersG.appendChild(t2);
+      });
+
+      TERMINAL_ZONES.forEach(z => {
+        const zoneDim = state.goal !== "all" && state.goal !== z.tactic;
+        zonesG.appendChild(svgEl("rect", {
+          x: z.x, y: z.y, width: z.w, height: z.h, rx: 8,
+          fill: "color-mix(in srgb, var(--bg) 65%, transparent)",
+          stroke: z.color, "stroke-width": 1.2, "stroke-dasharray": "4 3",
+          opacity: zoneDim ? 0.2 : 0.85
+        }));
+        const lbl = svgEl("text", {
+          x: z.x + 8, y: z.y + 15, fill: z.color, "font-size": "12", "font-weight": "700",
+          opacity: zoneDim ? 0.25 : 1
+        });
+        lbl.textContent = z.label;
+        zonesG.appendChild(lbl);
+      });
+
+      const hasFocus = Boolean(state.selectedId);
+      EDGES.forEach(([uId, vId], idx) => {
+        const u = nodeMap[uId];
+        const v = nodeMap[vId];
+        const isActive = activeNodes.has(uId) && activeNodes.has(vId);
+        const isHi = highlightEdges.has(idx);
+
+        const x1 = u.x + u.w;
+        const y1 = u.y + u.h / 2;
+        const x2 = v.x;
+        const y2 = v.y + v.h / 2;
+        const dx = (x2 - x1) * 0.44;
+        const d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+
+        edgesG.appendChild(svgEl("path", {
+          d,
+          class: `edge-path ${!isActive || (hasFocus && !isHi) ? "dimmed" : ""} ${isHi && state.selectedId ? "highlighted-edge" : ""}`,
+          stroke: isHi && state.selectedId ? "var(--primary)" : "var(--muted)",
+          "stroke-width": isHi && state.selectedId ? 2.4 : 1.15,
+          opacity: isActive ? 0.42 : 0.08,
+          "marker-end": isHi && state.selectedId ? "url(#arrow-highlight)" : "url(#arrow-default)"
+        }));
+      });
+
+      NODES.forEach(n => {
+        const isActive = activeNodes.has(n.id);
+        const isHi = highlightNodes.has(n.id);
+        const isSel = state.selectedKind === "node" && state.selectedId === n.id;
+        const dimmed = !isActive || (hasFocus && !isHi);
+
+        const g = svgEl("g", { class: `node-group ${dimmed ? "dimmed" : ""}`, "data-id": n.id });
+
+        let strokeColor = "var(--border)";
+        let fillColor = "var(--bg)";
+        let strokeW = 1.25;
+        if (state.showPrio && n.prio === "lob") {
+          strokeColor = "var(--warning)";
+          fillColor = "color-mix(in srgb, var(--warning) 8%, var(--bg))";
+          strokeW = 1.9;
+        } else if (state.showPrio && n.prio === "terminal") {
+          strokeColor = "var(--error)";
+          fillColor = "color-mix(in srgb, var(--error) 8%, var(--bg))";
+          strokeW = 1.9;
+        }
+        if (isSel) {
+          strokeColor = "var(--primary)";
+          fillColor = "color-mix(in srgb, var(--primary) 12%, var(--bg))";
+          strokeW = 2.5;
+        }
+
+        g.appendChild(svgEl("rect", {
+          x: n.x, y: n.y, width: n.w, height: n.h, rx: 7,
+          fill: fillColor, stroke: strokeColor, "stroke-width": strokeW, class: "node-rect"
+        }));
+
+        g.appendChild(svgEl("rect", {
+          x: n.x, y: n.y + 7, width: 3.5, height: n.h - 14, rx: 2,
+          fill: state.showPrio && n.prio === "lob" ? "var(--warning)"
+              : state.showPrio && n.prio === "terminal" ? "var(--error)"
+              : COLUMNS[n.col].accent
+        }));
+
+        const compact = n.h <= 60;
+        const idTxt = svgEl("text", {
+          x: n.x + 10, y: n.y + (compact ? 16 : 18),
+          fill: "var(--muted)", "font-size": "12", "font-weight": "600"
+        });
+        const tag = state.showPrio && n.prio === "lob" ? " • LOB" : state.showPrio && n.prio === "terminal" ? " • TERM" : "";
+        idTxt.textContent = n.id + tag;
+        g.appendChild(idTxt);
+
+        const badge = deployBadgeStyle(n.deploy);
+        const depTxt = svgEl("text", {
+          x: n.x + n.w - 8, y: n.y + (compact ? 16 : 18), "text-anchor": "end",
+          fill: badge.fg, "font-size": "12", "font-weight": "600"
+        });
+        depTxt.textContent = badge.label;
+        g.appendChild(depTxt);
+
+        const titleTxt = svgEl("text", {
+          x: n.x + 10, y: n.y + (compact ? 34 : 41),
+          fill: "var(--fg)", "font-size": "13", "font-weight": "600"
+        });
+        titleTxt.textContent = n.title;
+        g.appendChild(titleTxt);
+
+        const maxSub = compact ? 25 : 22;
+        const sub = n.subtitle.length > maxSub ? n.subtitle.slice(0, maxSub - 1) + "…" : n.subtitle;
+        const subTxt = svgEl("text", {
+          x: n.x + 10, y: n.y + (compact ? 51 : 60),
+          fill: "var(--muted)", "font-size": "12"
+        });
+        subTxt.textContent = sub;
+        g.appendChild(subTxt);
+
+        g.addEventListener("click", () => {
+          if (state.selectedKind === "node" && state.selectedId === n.id) {
+            state.selectedId = null;
+          } else {
+            state.selectedKind = "node";
+            state.selectedId = n.id;
+          }
+          render();
+        });
+
+        nodesG.appendChild(g);
+      });
+
+      const chokes = [...activeNodes].filter(id => nodeMap[id].prio === "lob" || nodeMap[id].prio === "terminal").length;
+      document.getElementById("statsBadge").textContent = `${activeNodes.size} nodes • ${chokes} chokepoints`;
+    }
+
+    function renderEnablers() {
+      const grid = document.getElementById("enablersGrid");
+      const groups = ["Persistence (TA0003)", "Defense Evasion / Impairment (TA0005)"];
+      grid.innerHTML = groups.map(grp => {
+        const items = ENABLERS.filter(e => e.group === grp && isDeployVisible(e));
+        return `
+          <div>
+            <h3>${grp}</h3>
+            <div class="enabler-list">
+              ${items.map(e => {
+                const isSel = state.selectedKind === "enabler" && state.selectedId === e.id;
+                const badge = deployBadgeStyle(e.deploy);
+                const prioCls = state.showPrio && e.prio === "lob" ? "prio-lob" : "";
+                return `
+                  <button data-enabler="${e.id}" class="enabler-btn ${isSel ? "selected" : prioCls}">
+                    <div class="enabler-top">
+                      <span>${e.id}${state.showPrio && e.prio === "lob" ? " • LOB" : ""}: ${e.title}</span>
+                      <span style="font-family:ui-monospace,monospace;color:${badge.fg}">${badge.label}</span>
+                    </div>
+                    <div class="muted" style="margin-top:2px;">${e.subtitle}</div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".enabler-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.enabler;
+          if (state.selectedKind === "enabler" && state.selectedId === id) {
+            state.selectedId = null;
+          } else {
+            state.selectedKind = "enabler";
+            state.selectedId = id;
+          }
+          render();
+        });
+      });
+    }
+
+    function renderDetail() {
+      const container = document.getElementById("detailContent");
+      const item = state.selectedId
+        ? (state.selectedKind === "node" ? nodeMap[state.selectedId] : enablerMap[state.selectedId])
+        : null;
+
+      if (!item) {
+        container.innerHTML = `
+          <div class="detail-stack">
+            <h2>Select a Node or Enabler</h2>
+            <p class="muted">Click any node in the ATT&amp;CK graph to trace upstream/downstream paths and inspect Confluence mechanisms, tier gates, telemetry, and TRR backlog mapping.</p>
+            <div class="detail-box">
+              <div style="font-size:12px;font-weight:650;margin-bottom:4px;">Prioritization Lens</div>
+              <ul>
+                <li><strong>Left-of-Boom (LOB)</strong>: Unavoidable pre-objective convergence hops (<code>C1</code>, <code>EX1</code>, <code>EX2</code>, <code>EX4</code>, plus precursors <code>DE5</code>, <code>DE6</code>, <code>P1</code>, <code>P3</code>).</li>
+                <li><strong>Terminal Chokepoints (TERM)</strong>: Direct endpoints with no mandatory prior hop (<code>EF1</code>, <code>EF4</code>, <code>CA1</code>) or cheap high-signal terminal detections (<code>IM1</code>).</li>
+                <li><strong>Bypassable Early-Warning</strong>: <code>Discovery</code> &amp; <code>PrivEsc</code>—useful defense-in-depth, not unavoidable chokepoints.</li>
+              </ul>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const badge = deployBadgeStyle(item.deploy);
+      const tacticLabel = state.selectedKind === "node" ? item.tactic : item.group;
+      const prioBadge = item.prio === "lob"
+        ? `<span class="tag" style="background:color-mix(in srgb,var(--warning) 18%,transparent);color:var(--warning);">LEFT-OF-BOOM</span>`
+        : item.prio === "terminal"
+          ? `<span class="tag" style="background:color-mix(in srgb,var(--error) 16%,transparent);color:var(--error);">TERMINAL CHOKEPOINT</span>`
+          : item.prio === "early"
+            ? `<span class="tag" style="background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted);">BYPASSABLE EARLY-WARNING</span>`
+            : "";
+
+      let linksHtml = "";
+      if (state.selectedKind === "node") {
+        const incoming = EDGES.filter(([, v]) => v === item.id).map(([u]) => nodeMap[u]);
+        const outgoing = EDGES.filter(([u]) => u === item.id).map(([, v]) => nodeMap[v]);
+        const relatedEnablers = ENABLERS.filter(e => e.supports.includes(item.id) && isDeployVisible(e));
+        linksHtml = `
+          <div class="links-grid">
+            <div>
+              <div class="muted" style="font-weight:650;">Upstream (${incoming.length})</div>
+              <div class="chip-row">
+                ${incoming.length ? incoming.map(x => `<button data-pick="${x.id}" class="chip pick-node">${x.id}</button>`).join("") : `<span class="muted">Entry</span>`}
+              </div>
+            </div>
+            <div>
+              <div class="muted" style="font-weight:650;">Downstream (${outgoing.length})</div>
+              <div class="chip-row">
+                ${outgoing.length ? outgoing.map(x => `<button data-pick="${x.id}" class="chip pick-node">${x.id}</button>`).join("") : `<span class="muted">Terminal</span>`}
+              </div>
+            </div>
+          </div>
+          ${relatedEnablers.length ? `
+            <div style="padding-top:8px;border-top:1px solid var(--border);">
+              <div class="muted" style="font-weight:650;">Relevant Off-Path Enablers</div>
+              <div class="chip-row">
+                ${relatedEnablers.map(e => `<button data-enabler-pick="${e.id}" class="chip pick-enabler">${e.id}: ${e.title}</button>`).join("")}
+              </div>
+            </div>
+          ` : ""}
+        `;
+      } else {
+        linksHtml = `
+          <div style="padding-top:8px;border-top:1px solid var(--border);">
+            <div class="muted" style="font-weight:650;">Enables / Supports On-Path Nodes</div>
+            <div class="chip-row">
+              ${item.supports.map(id => `<button data-pick="${id}" class="chip pick-node">${id}: ${nodeMap[id].title}</button>`).join("")}
+            </div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = `
+        <div class="detail-stack">
+          <div style="padding-bottom:10px;border-bottom:1px solid var(--border);">
+            <div class="detail-pills">
+              <span class="tag" style="background:var(--bg);border:1px solid var(--border);">${item.id}</span>
+              <span class="badge">${tacticLabel}</span>
+              <span class="tag" style="background:var(--bg);border:1px solid var(--border);color:${badge.fg}">${badge.label}</span>
+              ${prioBadge}
+              ${item.trr ? `<span class="tag" style="background:color-mix(in srgb,var(--primary) 15%,transparent);color:var(--primary);">Backlog: ${item.trr}</span>` : ""}
+            </div>
+            <h2 style="font-size:16px;">${item.title}</h2>
+            <p class="muted" style="margin-top:2px;">${item.subtitle}</p>
+          </div>
+
+          <p style="font-size:13px;">${item.summary}</p>
+
+          <div>
+            <h3>Confluence Features &amp; Mechanisms</h3>
+            <ul>${item.mechanisms.map(m => `<li>${m}</li>`).join("")}</ul>
+          </div>
+
+          <div class="detail-box">
+            <div style="font-size:12px;font-weight:650;margin-bottom:3px;">Telemetry &amp; Visibility</div>
+            <p class="muted">${item.telemetry}</p>
+          </div>
+
+          <div class="detail-box">
+            <div style="font-size:12px;font-weight:650;margin-bottom:3px;">Licensing / Tier Gate</div>
+            <p class="muted">${item.tierGate}</p>
+          </div>
+
+          <div class="detail-box">
+            <div style="font-size:12px;font-weight:650;margin-bottom:3px;">Cloud vs. Data Center Delta</div>
+            <p class="muted">${item.cloudVsDc}</p>
+          </div>
+
+          ${linksHtml}
+        </div>
+      `;
+
+      container.querySelectorAll(".pick-node").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedKind = "node";
+          state.selectedId = btn.dataset.pick;
+          render();
+        });
+      });
+      container.querySelectorAll(".pick-enabler").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedKind = "enabler";
+          state.selectedId = btn.dataset.enablerPick;
+          render();
+        });
+      });
+    }
+
+    function updateControls() {
+      document.querySelectorAll(".deploy-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.deploy === state.deploy);
+      });
+      document.querySelectorAll(".goal-btn").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.goal === state.goal);
+      });
+      document.getElementById("prioToggle").checked = state.showPrio;
+    }
+
+    function render() {
+      updateControls();
+      renderGraph();
+      renderEnablers();
+      renderDetail();
+    }
+
+    document.querySelectorAll(".deploy-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.deploy = btn.dataset.deploy;
+        if (state.selectedId) {
+          const item = state.selectedKind === "node" ? nodeMap[state.selectedId] : enablerMap[state.selectedId];
+          if (item && !isDeployVisible(item)) state.selectedId = null;
+        }
+        render();
+      });
+    });
+
+    document.querySelectorAll(".goal-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.goal = btn.dataset.goal;
+        render();
+      });
+    });
+
+    document.getElementById("prioToggle").addEventListener("change", e => {
+      state.showPrio = e.target.checked;
+      render();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      state.deploy = "all";
+      state.goal = "all";
+      state.showPrio = true;
+      state.selectedId = null;
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,62 @@
+title: ServiceNow Suspicious Server-Side Script Metadata Authoring in Update XML
+id: 5e1d8c34-2a79-4c6b-a315-9f4e2b7c8004
+status: experimental
+description: |
+  Detects creation or modification of metadata-backed server-side script
+  records in sys_update_xml whose serialized XML payload contains high-risk
+  primitives such as workflow bypass, role assignment, outbound HTTP egress,
+  ephemeral scheduler execution, unauthenticated endpoints, or client/sandbox
+  exposure (TRR6AEB22.SNOW.B, D-M). Because sys_audit omits initial script
+  inserts on stock ServiceNow Brazil, sys_update_xml (and sys_update_version)
+  are the primary native authoring logs across 11 of 13 script surfaces.
+references:
+  - https://github.com/tired-labs/techniques
+author: Jordan Anderson (@keepwatch)
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+logsource:
+  product: servicenow
+  service: sys_update_xml
+detection:
+  selection_type:
+    action: 'INSERT_OR_UPDATE'
+    type:
+      - 'Fix Script'
+      - 'Business Rule'
+      - 'Script Include'
+      - 'Scripted REST API'
+      - 'Scripted REST Resource'
+      - 'UI Action'
+      - 'Widget'
+      - 'Action Type'
+      - 'Script Action'
+      - 'Table Transform Map'
+      - 'Transform Script'
+      - 'User Criteria'
+      - 'Record Producer'
+      - 'Dynamic Filter Option'
+  selection_suspicious_payload:
+    payload|contains:
+      - 'setWorkflow(false)'
+      - 'autoSysFields(false)'
+      - 'sys_user_has_role'
+      - 'ScheduleOnce'
+      - 'sys_trigger'
+      - 'RESTMessageV2'
+      - 'GlideHTTPRequest'
+      - 'GlideEncrypter'
+      - 'getDecryptedValue'
+      - '<requires_authentication>false</requires_authentication>'
+      - '<public>true</public>'
+      - '<sandbox_callable>true</sandbox_callable>'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_type and selection_suspicious_payload and not filter_system
+falsepositives:
+  - Authorized application deployments, Update Set commits, or legitimate integrations authored in sub-production and promoted via CI/CD
+  - Legitimate public Service Portal widgets or RESTMessageV2 integrations (baseline approved update sets and developer accounts)
+level: high

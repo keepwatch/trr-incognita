@@ -4,8 +4,9 @@ Operating guide for AI agents working in `research-test-detect`. Human overview:
 
 ## Purpose
 
-Produce empirically grounded Technique Research Reports (TRRs) and paired Atomic Red Team (ART) validation tests through a two-stage workflow split around external test execution:
+Produce empirically grounded Technique Research Reports (TRRs) and paired Atomic Red Team (ART) validation tests through a staged workflow split around external test execution:
 
+- **Stage 0 (`platform onboarding`)**: Threat-model a new product/platform as an interactive HTML MITRE ATT&CK attack-path graph (`docs/platforms/<platform>-attack-graph.html`), register the platform in `platforms.json`, create `docs/platforms/<platform>.md`, and populate a prioritized 1-to-1 TRR backlog in `research/backlog.json` (`python3 tools/trr_status.py --fetch --write-md`). → Load [`.agents/skills/platform-threat-model/SKILL.md`](.agents/skills/platform-threat-model/SKILL.md).
 - **Stage 1 (`hypothesized`)**: Research a technique × product pair, propose MECE candidate procedures (`P1..Pn`), theorize expected telemetry, and build ART validation tests. → Load [`.agents/skills/trr-hypothesize/SKILL.md`](.agents/skills/trr-hypothesize/SKILL.md).
 - **Execution boundary**: A human or separate harness runs the ART tests in an authorized test environment and drops captured logs into `research/trr<6hex>/<platform>/telemetry/<candidate>/`.
 - **Stage 2 (`tested` → `assembled` → `staged`)**: Analyze observed telemetry, merge overlapping candidates into canonical procedures (`TRR<6HEX>.PLAT.A/B/...`), build Arrows.app DDMs, assemble the TRR, lint cleanly, and stage upstream PR bundles. → Load [`.agents/skills/trr-assemble/SKILL.md`](.agents/skills/trr-assemble/SKILL.md).
@@ -33,12 +34,30 @@ Follow these invariants rather than treating any template as a rigid script:
   - `hypothesized` — Stage 1 complete (worklog + ART tests ready for execution; `README.md` and `ddms/` not yet assembled).
   - `tested` — Telemetry collected in `telemetry/` and analyzed in `worklog/telemetry-analysis.md`.
   - `assembled` — Canonical procedures finalized, DDMs rendered, `README.md` written and passing `tools/trr_lint.py`.
-  - `staged` — Upstream bundles generated via `tools/stage_upstream.py` and verified.
-- **Formatting enforcement**: Do not guess at TIRED Labs style rules—run `tools/trr_lint.py` and `tools/art_lint.py`.
+  - `staged` — Isolated `tired-labs/techniques` snapshot generated via `tools/stage_upstream.py` and verified.
+- **Human review & upstream tracking**:
+  - Unmerged feature branches represent TRRs **pending human review**; merging to `main` marks a TRR **confirmed / approved**. Inspect both via `python3 tools/trr_status.py`.
+  - Each TRR entry in `research/index.json` may record an optional `upstream` object (`status`: `not_submitted` | `draft_pr` | `pr_open` | `merged`, `pr_url`, `assigned_id`) tracking publication in `tired-labs/techniques`.
+  - `atomics/` remains hosted in this repo as an ART-compatible directory (no upstream push to `redcanaryco/atomic-red-team`).
+- **Style guide & formatting enforcement**: Follow [`docs/TRR-STYLE-GUIDE.md`](docs/TRR-STYLE-GUIDE.md) for single-source-of-truth linking, DDM minimalism, cross-TRR references, and Telemetry Coverage Summary tables. Do not guess at TIRED Labs style rules—run `tools/trr_lint.py` and `tools/art_lint.py`.
+- **Contributor attribution**: Never leave placeholder contributor names (`Research Contributor`, `Contributor Name`) in assembled TRRs or Sigma rules. Read the operator's configured identity via `python3 tools/setup_contributor.py --show` (stored in gitignored `env/contributor.json`); if unset, prompt the operator to run `python3 tools/setup_contributor.py`.
 
 ## Commands
 
 ```bash
+# Configure or inspect local contributor attribution (saved to gitignored env/contributor.json)
+python3 tools/setup_contributor.py
+python3 tools/setup_contributor.py --show
+
+# View confirmed TRRs on main (with upstream status), pending branches, and backlog items
+python3 tools/trr_status.py --fetch
+
+# Regenerate research/README.md whenever a TRR changes stage, merges, or updates upstream status
+python3 tools/trr_status.py --fetch --write-md
+
+# Check whether research/README.md is out of date
+python3 tools/trr_status.py --check-md
+
 # Generate a fresh 6-hex short-GUID local TRR ID
 python3 tools/trr_lint.py --new-id
 
@@ -52,7 +71,7 @@ python3 tools/art_lint.py
 python3 tools/render_ddm.py research/trr<6hex>/<platform>/ddms/*.json
 python3 tools/render_ddm.py --check research/trr<6hex>/<platform>/ddms/*.json
 
-# Stage upstream PR bundles (tired-labs/techniques + redcanaryco/atomic-red-team)
+# Stage an isolated tired-labs/techniques snapshot directly from main into upstream/<trr_id>/
 python3 tools/stage_upstream.py TRR013EE1
 ```
 

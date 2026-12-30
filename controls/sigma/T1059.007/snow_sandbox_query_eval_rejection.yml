@@ -1,0 +1,33 @@
+title: ServiceNow Guarded Script Evaluator Sandbox Rejection Probe
+id: 4a7d2e89-1b43-4f65-a827-3d9f5c2a8008
+status: experimental
+description: |
+  Detects blocked server-side JavaScript expressions recorded in
+  sys_gs_incompatible_scripts under the rhino.sandbox scope
+  (TRR6AEB22.SNOW.M). When a low-privilege user submits a multi-statement or
+  non-allowlisted javascript: encoded query or Dynamic Filter expression,
+  ServiceNow's Guarded Script Evaluator (KittyScriptEvaluator) rejects it and
+  logs the normalized script, target endpoint (pagetitle), and acting user.
+  Repeated rejections from a non-developer account strongly indicate probing
+  for server-side query expression execution or sandbox escape.
+references:
+  - https://github.com/tired-labs/techniques
+author: Jordan Anderson (@keepwatch)
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+logsource:
+  product: servicenow
+  service: sys_gs_incompatible_scripts
+detection:
+  selection:
+    scope: 'rhino.sandbox'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Legacy custom Dynamic Filter Options or saved reports containing deprecated multi-statement JavaScript after an upgrade to Guarded Script Evaluator enforcement
+level: high

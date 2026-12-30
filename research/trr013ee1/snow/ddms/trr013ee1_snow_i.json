@@ -47,9 +47,10 @@
         "sys_audit"
       ],
       "properties": {
+        "type": "rest",
         "url": "/api/now/table/sys_report?",
         "tablename": "sys_report",
-        "fieldname": "name / DELETED"
+        "fieldname": "name"
       },
       "style": {
         "border-color": "#0062b1",
@@ -68,8 +69,7 @@
         "syslog_transaction"
       ],
       "properties": {
-        "endpoint": "/sys_report_template.do",
-        "report_stats": "metrics only"
+        "url": "/sys_report_template.do"
       },
       "style": {
         "border-color": "#0062b1",
@@ -85,11 +85,9 @@
       },
       "caption": "Collect Staged Dataset",
       "labels": [
-        "Unlogged Output"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "delivery": "UI / export / email"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",

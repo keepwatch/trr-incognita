@@ -8,7 +8,7 @@ description: |
   GlideRecord queries bypass table ACLs and kb_use tracking (TRR013EE1.SNOW.J).
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-13
 tags:
   - attack.collection

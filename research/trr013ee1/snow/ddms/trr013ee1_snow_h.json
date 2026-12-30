@@ -24,10 +24,9 @@
       },
       "caption": "Authenticate SOAP Request",
       "labels": [
-        "Session Cookie / Basic / WSSE"
+        "Session / Basic / WSSE"
       ],
       "properties": {
-        "x-sn-apikey": "rejected (401)",
         "role": "soap_query + table ACL"
       },
       "style": {
@@ -48,8 +47,7 @@
       ],
       "properties": {
         "type": "soap",
-        "url": "/{table}.do (?SOAP stripped)",
-        "output_length": "XML bytes"
+        "url": "/{table}.do"
       },
       "style": {
         "border-color": "#0062b1",
@@ -65,12 +63,10 @@
       },
       "caption": "Execute getRecords Action",
       "labels": [
-        "syslog (opt-in SOAPProcessor)"
+        "syslog (opt-in)"
       ],
       "properties": {
-        "default": "XML body unlogged",
-        "opt-in": "glide.processor.debug.SOAPProcessor=true",
-        "syslog": "full SOAP XML envelope"
+        "source": "SOAPProcessor"
       },
       "style": {
         "border-color": "#0062b1",
@@ -86,11 +82,9 @@
       },
       "caption": "Return SOAP XML Records",
       "labels": [
-        "Unlogged Payload"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "format": "getRecordsResult"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",

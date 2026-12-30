@@ -1,0 +1,32 @@
+title: ServiceNow Stored Fix Script Execution via Progress Worker
+id: 3f8b1d42-9c05-4e7a-b261-8d2a6c4e9002
+status: experimental
+description: |
+  Detects execution of stored Fix Scripts (sys_script_fix) via the
+  sys_progress_worker table (TRR6AEB22.SNOW.B). On stock ServiceNow Brazil,
+  running a Fix Script in foreground or background mode via /xmlhttp.do
+  (com.snc.apps.ScriptFixXMLHttpProcessor) bypasses
+  sys_script_execution_history, syslog (ScriptBackgroundCheck), and
+  syslog_transaction completely, making sys_progress_worker the sole native
+  execution telemetry surface.
+references:
+  - https://github.com/tired-labs/techniques
+author: Jordan Anderson (@keepwatch)
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+logsource:
+  product: servicenow
+  service: sys_progress_worker
+detection:
+  selection:
+    name|startswith: 'Fix Script: '
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection and not filter_system
+falsepositives:
+  - Authorized administrators running Fix Scripts during planned application upgrades, patching, or change-controlled migrations
+level: medium

@@ -1,0 +1,49 @@
+title: ServiceNow Inline JavaScript Encoded Query Evaluation via REST API
+id: 1c6b8f43-5e92-4a17-b538-7f2a4d8e9009
+status: experimental
+description: |
+  Detects REST Table API requests in syslog_transaction containing inline
+  javascript: expressions in sysparm_query (TRR6AEB22.SNOW.M). Valid
+  single-expression sandbox queries and sandbox_callable=true Script Include
+  invocations execute silently under glide.security.sandbox_no_logging=true
+  without writing to syslog or sys_gs_incompatible_scripts. Note: tables listed
+  in glide.parameter.dump.table_denylist (such as sys_user and kb_knowledge)
+  strip sysparm_query from syslog_transaction.url unless removed per
+  DEFENSIVE_RECOMMENDATIONS.md.
+references:
+  - https://github.com/tired-labs/techniques
+author: Jordan Anderson (@keepwatch)
+date: 2026-12-27
+tags:
+  - attack.execution
+  - attack.t1059.007
+logsource:
+  product: servicenow
+  service: syslog_transaction
+detection:
+  selection_rest:
+    type: 'rest'
+    url|startswith: '/api/now/table/'
+  selection_js:
+    url|contains:
+      - 'javascript:'
+      - 'javascript%3A'
+      - 'javascript%3a'
+  selection_suspicious_expr:
+    url|contains:
+      - 'new '
+      - 'new%20'
+      - 'new+'
+      - 'Glide'
+      - 'Packages.'
+      - 'eval('
+      - 'gs.getUser'
+      - 'gs.getProperty'
+  filter_system:
+    sys_created_by:
+      - 'system'
+      - 'maint'
+  condition: selection_rest and selection_js and selection_suspicious_expr and not filter_system
+falsepositives:
+  - Legitimate integrations or UI list views using standard encoded queries such as javascript:gs.getUserID() or javascript:gs.beginningOfLastMonth() (tune out approved expressions and service accounts)
+level: medium

@@ -35,7 +35,8 @@ SCALE = 2
 
 def source_hash(json_path):
     with open(json_path, "rb") as fh:
-        return hashlib.sha256(fh.read()).hexdigest()
+        data = fh.read().replace(b"\r\n", b"\n")
+        return hashlib.sha256(data).hexdigest()
 
 
 def png_chunks(data):

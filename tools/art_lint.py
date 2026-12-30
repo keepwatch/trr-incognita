@@ -177,6 +177,18 @@ def lint_yaml(path):
                     )
                 if "default" not in spec:
                     errs.append(f"{prefix}: input_argument '{arg_name}' missing default")
+                elif spec["default"] is not None:
+                    dval = spec["default"]
+                    if atype in ("string", "path", "url") and not isinstance(dval, str):
+                        errs.append(
+                            f"{prefix}: input_argument '{arg_name}' has type '{atype}' "
+                            f"but non-string default {dval!r} (quote numeric strings in YAML)"
+                        )
+                    elif atype == "integer" and (isinstance(dval, bool) or not isinstance(dval, int)):
+                        errs.append(
+                            f"{prefix}: input_argument '{arg_name}' has type 'integer' "
+                            f"but non-integer default {dval!r}"
+                        )
 
         # Executor
         executor = test.get("executor")

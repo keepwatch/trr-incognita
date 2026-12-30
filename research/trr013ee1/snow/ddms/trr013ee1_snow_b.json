@@ -27,8 +27,8 @@
         "REST API Access Policy"
       ],
       "properties": {
-        "auth": "x-sn-apikey / OAuth / Cookie",
-        "api_path": "now/batch"
+        "api_path": "now/batch",
+        "auth": "API Key / OAuth / Cookie"
       },
       "style": {
         "border-color": "#0062b1",
@@ -48,8 +48,7 @@
       ],
       "properties": {
         "type": "batch_rest",
-        "url": "/api/now/v1/batch?",
-        "output_length": "combined bytes"
+        "url": "/api/now/v1/batch?"
       },
       "style": {
         "border-color": "#0062b1",
@@ -65,12 +64,9 @@
       },
       "caption": "Execute Inner REST Requests",
       "labels": [
-        "Unlogged in DB (opt-in node log)"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "child_txn": "0 rows (even w/ glide.rest.debug)",
-        "target_tables": "hidden in POST JSON"
-      },
+      "properties": {},
       "style": {
         "border-color": "#9f9f9f",
         "node-color": "#f5f5f5",
@@ -85,11 +81,9 @@
       },
       "caption": "Return Batched Results",
       "labels": [
-        "Unlogged Payload"
+        "No Native Telemetry"
       ],
-      "properties": {
-        "format": "serviced_requests[]"
-      },
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",

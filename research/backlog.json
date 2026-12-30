@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "_comment": "Prioritized, unstarted TRR backlog items and optional priority overrides for active/confirmed TRRs. Valid priorities: High, Medium, Low, TBD. Regenerate research/README.md with: python3 tools/trr_status.py --fetch --write-md",
+  "always_show_platforms": [
+    "snow",
+    "confluence"
+  ],
+  "priority_overrides": {},
+  "backlog": [
+    {
+      "platform": "snow",
+      "external_ids": ["T1053"],
+      "title": "Scheduled Task/Job",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1069.003"],
+      "title": "Permission Groups Discovery: Cloud Groups",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1087.004"],
+      "title": "Account Discovery: Cloud Account",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1136.003"],
+      "title": "Create Account: Cloud Account",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1526"],
+      "title": "Cloud Service Discovery",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1546"],
+      "title": "Event Triggered Execution",
+      "priority": "TBD",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "snow",
+      "external_ids": ["T1556.009"],
+      "title": "Modify Authentication Process: Conditional Access Policies",
+      "priority": "TBD",
+      "status": "unstarted",
+      "notes": "Seeded from docs/TODO.md prior branch review list; no active origin branch."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": [],
+      "title": "Direct API / UI Data Pull [EF1] (Exfiltration — Candidate New ATT&CK Technique)",
+      "priority": "High",
+      "status": "unstarted",
+      "notes": "Temp ID EF1 (docs/platforms/confluence-attack-graph.html). SaaS read-as-exfil skipping Collection; distinct from Collection T1213.001. Replace EF1 with TRR<6HEX> when started."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1213.001"],
+      "title": "Data from Information Repositories: Confluence — Native Export Staging [C1]",
+      "priority": "High",
+      "status": "unstarted",
+      "notes": "Temp ID C1 (docs/platforms/confluence-attack-graph.html). Left-of-boom on-platform export staging (Page PDF/Word, Space HTML/XML/PDF/CSV, Site Backup ZIP). Replace C1 with TRR<6HEX> when started."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": [],
+      "title": "Confluence Automation Rule Execution [EX1] (Execution — Candidate New ATT&CK Technique)",
+      "priority": "High",
+      "status": "unstarted",
+      "notes": "Temp ID EX1 (docs/platforms/confluence-attack-graph.html). Cloud-only on-platform workflow execution (related to T1059). Replace EX1 with TRR<6HEX> when started."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1562"],
+      "title": "Impair Defenses: Public Link & Anonymous Access Exposure [DE5]",
+      "priority": "High",
+      "status": "unstarted",
+      "notes": "Temp ID DE5 (docs/platforms/confluence-attack-graph.html). Left-of-boom SaaS access-boundary weakening precursor to EF3; candidate new ATT&CK sub-technique. Replace DE5 with TRR<6HEX> when started."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1485"],
+      "title": "Data Destruction: Bulk Delete & Trash / Version Purge [IM1]",
+      "priority": "High",
+      "status": "unstarted",
+      "notes": "Temp ID IM1 (docs/platforms/confluence-attack-graph.html). Cheap high-signal terminal chokepoint covering irreversible Trash Purge, Space Delete, and version history deletion."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1567"],
+      "title": "Exfiltration Over Web Service: Outbound Webhook & Rovo URL-Fetch Push [EF4]",
+      "priority": "Medium",
+      "status": "unstarted",
+      "notes": "Temp ID EF4 (docs/platforms/confluence-attack-graph.html). Cloud-only server-side outbound push skipping Collection (Automation Send Web Request & Rovo URL-fetch)."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1552.001"],
+      "title": "Unsecured Credentials: Secrets in Docs, Attachments & Version History [CA1]",
+      "priority": "Medium",
+      "status": "unstarted",
+      "notes": "Temp ID CA1 (docs/platforms/confluence-attack-graph.html). Bridge to Lateral Movement via cloud/CI/DB secrets in pages, attachments, and historical versions."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1531"],
+      "title": "Account Access Removal: Admin & Space Permission Lockout [DE6]",
+      "priority": "Medium",
+      "status": "unstarted",
+      "notes": "Temp ID DE6 (docs/platforms/confluence-attack-graph.html). Defense-impairment precursor revoking defender/admin access before or during Impact."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1098.001"],
+      "title": "Account Manipulation: API & Service Account Token Minting [P1]",
+      "priority": "Medium",
+      "status": "unstarted",
+      "notes": "Temp ID P1 (docs/platforms/confluence-attack-graph.html). Cloud Classic vs. Scoped API tokens and Service Account credentials."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": [],
+      "title": "Forge / Connect / OAuth App Execution [EX2] (Execution — Candidate New ATT&CK Technique)",
+      "priority": "Low",
+      "status": "unstarted",
+      "notes": "Temp ID EX2 (docs/platforms/confluence-attack-graph.html). Scoped API execution via installed Marketplace/custom apps or OAuth 3LO."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": [],
+      "title": "Rovo Agent / Prompt Execution [EX3] (Execution — Candidate New ATT&CK Technique)",
+      "priority": "Low",
+      "status": "unstarted",
+      "notes": "Temp ID EX3 (docs/platforms/confluence-attack-graph.html). Cloud-only autonomous Rovo Agent and indirect prompt injection execution."
+    },
+    {
+      "platform": "confluence",
+      "external_ids": ["T1059", "T1505"],
+      "title": "Plugin / Macro RCE (Data Center) [EX4]",
+      "priority": "Low",
+      "status": "unstarted",
+      "notes": "Temp ID EX4 (docs/platforms/confluence-attack-graph.html). Data Center only: UPM .jar upload, Velocity User Macros, ScriptRunner Groovy."
+    }
+  ]
+}

@@ -36,8 +36,7 @@
       "caption": "Query Target Table",
       "labels": ["syslog_transaction"],
       "properties": {
-        "url": "/api/now/table/{table}",
-        "response_status": "200"
+        "url": "/api/now/table/{table}"
       },
       "style": {
         "border-color": "#0062b1",
@@ -49,10 +48,8 @@
       "id": "n2",
       "position": { "x": 760, "y": 0 },
       "caption": "Return Record Payload",
-      "labels": ["Unlogged payload"],
-      "properties": {
-        "content": "JSON records (not logged natively)"
-      },
+      "labels": ["No Native Telemetry"],
+      "properties": {},
       "style": {
         "border-color": "#9f9f9f",
         "outside-position": "top"
