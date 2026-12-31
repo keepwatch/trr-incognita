@@ -73,7 +73,7 @@
         "A": "Global Zing Full-Text Secret Search",
         "B": "REST Table API Cleartext Secret Search",
         "C": "REST Table API Credential Store Extraction",
-        "D": "Server-Side Background Script Secret Sweep and Explicit Password2 Decryption",
+        "D": "Server-Side Script Secret Sweep and Explicit Password2 Decryption",
         "E": "REST Batch API Opaque-Envelope Secret Search",
         "F": "GraphQL API Opaque-Envelope Secret Search"
       },

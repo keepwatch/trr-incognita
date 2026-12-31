@@ -19,11 +19,10 @@
     {
       "id": "n0",
       "position": { "x": 0, "y": 0 },
-      "caption": "Authenticate Admin UI Session",
-      "labels": ["Session Auth"],
+      "caption": "Execute Server-Side Script",
+      "labels": ["TRR6AEB22 (Script Execution)"],
       "properties": {
-        "auth": "Cookie + sysparm_ck",
-        "role": "admin"
+        "ref": "TRR6AEB22.SNOW.A-M"
       },
       "style": {
         "border-color": "#0062b1",
@@ -33,29 +32,24 @@
     },
     {
       "id": "n1",
-      "position": { "x": 400, "y": 0 },
-      "caption": "Submit Server-Side Script",
-      "labels": ["syslog_transaction"],
-      "properties": {
-        "type": "other",
-        "url": "/sys.scripts.do?...&script=...",
-        "output_length": "HTML output bytes"
-      },
+      "position": { "x": 420, "y": 0 },
+      "caption": "Sweep Secret Tables via GlideRecord",
+      "labels": ["No Native Telemetry"],
+      "properties": {},
       "style": {
-        "border-color": "#0062b1",
-        "node-color": "#fff2a8",
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
         "outside-position": "bottom"
       }
     },
     {
       "id": "n2",
-      "position": { "x": 820, "y": 0 },
-      "caption": "Log and Execute GlideRecord Script",
-      "labels": ["syslog", "sys_script_execution_history"],
+      "position": { "x": 840, "y": 0 },
+      "caption": "Evaluate KMF Password2 Decryption",
+      "labels": ["syslog"],
       "properties": {
-        "source": "ScriptBackgroundCheck",
-        "script": "verbatim source recorded",
-        "acl": "bypassed (GlideRecord)"
+        "source": "ServletErrorListener",
+        "level": "2 (KMF Access Denied)"
       },
       "style": {
         "border-color": "#0062b1",
@@ -65,24 +59,20 @@
     },
     {
       "id": "n3",
-      "position": { "x": 1220, "y": 0 },
-      "caption": "Evaluate KMF Password2 Decryption",
-      "labels": ["syslog"],
-      "properties": {
-        "source": "ServletErrorListener",
-        "level": "2 (KMF Access Denied)",
-        "GlideEncrypter": "SecurityException"
-      },
+      "position": { "x": 1260, "y": 0 },
+      "caption": "Return Ciphertext or Denied Error",
+      "labels": ["No Native Telemetry"],
+      "properties": {},
       "style": {
-        "border-color": "#0062b1",
-        "node-color": "#fff2a8",
+        "border-color": "#000000",
+        "node-color": "#ffffff",
         "outside-position": "bottom"
       }
     }
   ],
   "relationships": [
-    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "HTTP POST", "properties": {}, "style": {} },
-    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "eval script", "properties": {}, "style": {} },
-    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "getDecryptedValue", "properties": {}, "style": {} }
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "GlideRecord query", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "getDecryptedValue", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "KMF policy check", "properties": {}, "style": {} }
   ]
 }

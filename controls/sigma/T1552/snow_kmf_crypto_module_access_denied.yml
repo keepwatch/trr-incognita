@@ -9,7 +9,7 @@ description: |
   GlideEncrypter calls (KB1320986) (TRR22BC53.SNOW.D).
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-16
 tags:
   - attack.credential_access

@@ -10,7 +10,7 @@ description: |
   database indicator of a failed Table API read ACL probe (TRR22BC53.SNOW.B/C).
 references:
   - https://github.com/tired-labs/techniques
-author: Research Contributor
+author: Jordan Anderson (@keepwatch)
 date: 2026-12-16
 tags:
   - attack.credential_access

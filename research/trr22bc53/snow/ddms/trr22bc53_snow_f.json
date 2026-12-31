@@ -22,8 +22,8 @@
       "caption": "Authenticate GraphQL Request",
       "labels": ["REST API Access Policy"],
       "properties": {
-        "auth": "x-sn-apikey / OAuth / Cookie",
-        "api_path": "now/graphql"
+        "api_path": "now/graphql",
+        "auth": "API Key / OAuth / Cookie"
       },
       "style": {
         "border-color": "#0062b1",
@@ -38,8 +38,7 @@
       "labels": ["syslog_transaction"],
       "properties": {
         "type": "rest",
-        "url": "/api/now/graphql?",
-        "body": "unlogged (queryConditions hidden)"
+        "url": "/api/now/graphql?"
       },
       "style": {
         "border-color": "#0062b1",
@@ -51,12 +50,8 @@
       "id": "n2",
       "position": { "x": 820, "y": 0 },
       "caption": "Resolve GlideRecord_Query Filter",
-      "labels": ["Unlogged"],
-      "properties": {
-        "arg": "queryConditions (LIKE / =)",
-        "graphql_logs": "none in DB (JVM debug only)",
-        "ts_query": "bypassed (0 rows)"
-      },
+      "labels": ["No Native Telemetry"],
+      "properties": {},
       "style": {
         "border-color": "#9f9f9f",
         "node-color": "#f5f5f5",
@@ -67,10 +62,8 @@
       "id": "n3",
       "position": { "x": 1220, "y": 0 },
       "caption": "Return Matched GraphQL Fields",
-      "labels": ["Unlogged Payload"],
-      "properties": {
-        "data": "JSON _results array"
-      },
+      "labels": ["No Native Telemetry"],
+      "properties": {},
       "style": {
         "border-color": "#000000",
         "node-color": "#ffffff",

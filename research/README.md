@@ -23,7 +23,7 @@ Local IDs use collision-free 6-character hex short GUIDs (`TRR<6HEX>`, generated
 | --- | --- | --- | --- | --- | --- | --- |
 | TBD | `TRR8FD520` | `T1018` | Remote System Discovery (ServiceNow) | `assembled` | branch `snow-t1018` | - |
 | TBD | - | `T1053` | Scheduled Task/Job | `unstarted` | backlog | - |
-| TBD | `TRR6AEB22` | `T1059.007` | [Server-Side Script Execution (ServiceNow)](trr6aeb22/snow/README.md) | `staged` | `main` | - |
+| TBD | `TRR6AEB22` | `T1059.007` | [Server-Side Script Execution (ServiceNow)](trr6aeb22/snow/README.md) | `staged` | `main` | `not_submitted` |
 | TBD | - | `T1069.003` | Permission Groups Discovery: Cloud Groups | `unstarted` | backlog | - |
 | TBD | - | `T1087.004` | Account Discovery: Cloud Account | `unstarted` | backlog | - |
 | TBD | `TRR3A7ACE` | `T1098.003` | Account Manipulation: Additional Cloud Roles (ServiceNow) | `assembled` | branch `snow-t1098-003` | - |
