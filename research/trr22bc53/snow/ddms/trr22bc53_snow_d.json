@@ -1,0 +1,78 @@
+{
+  "style": {
+    "font-family": "sans-serif",
+    "background-color": "#ffffff",
+    "node-color": "#ffffff",
+    "border-width": 4,
+    "border-color": "#000000",
+    "radius": 52,
+    "outside-position": "auto",
+    "caption-font-size": 15,
+    "label-font-size": 13,
+    "label-border-width": 2,
+    "property-font-size": 13,
+    "arrow-width": 4,
+    "arrow-color": "#000000",
+    "type-font-size": 14
+  },
+  "nodes": [
+    {
+      "id": "n0",
+      "position": { "x": 0, "y": 0 },
+      "caption": "Execute Server-Side Script",
+      "labels": ["TRR6AEB22 (Script Execution)"],
+      "properties": {
+        "ref": "TRR6AEB22.SNOW.A-M"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#ffffff",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n1",
+      "position": { "x": 420, "y": 0 },
+      "caption": "Sweep Secret Tables via GlideRecord",
+      "labels": ["No Native Telemetry"],
+      "properties": {},
+      "style": {
+        "border-color": "#9f9f9f",
+        "node-color": "#f5f5f5",
+        "outside-position": "bottom"
+      }
+    },
+    {
+      "id": "n2",
+      "position": { "x": 840, "y": 0 },
+      "caption": "Evaluate KMF Password2 Decryption",
+      "labels": ["syslog"],
+      "properties": {
+        "source": "ServletErrorListener",
+        "level": "2 (KMF Access Denied)"
+      },
+      "style": {
+        "border-color": "#0062b1",
+        "node-color": "#fff2a8",
+        "outside-position": "top"
+      }
+    },
+    {
+      "id": "n3",
+      "position": { "x": 1260, "y": 0 },
+      "caption": "Return Ciphertext or Denied Error",
+      "labels": ["No Native Telemetry"],
+      "properties": {},
+      "style": {
+        "border-color": "#000000",
+        "node-color": "#ffffff",
+        "outside-position": "bottom"
+      }
+    }
+  ],
+  "relationships": [
+    { "id": "r0", "fromId": "n0", "toId": "n1", "type": "GlideRecord query", "properties": {}, "style": {} },
+    { "id": "r1", "fromId": "n1", "toId": "n2", "type": "getDecryptedValue", "properties": {}, "style": {} },
+    { "id": "r2", "fromId": "n2", "toId": "n3", "type": "KMF policy check", "properties": {}, "style": {} }
+  ]
+}

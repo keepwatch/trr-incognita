@@ -1,0 +1,79 @@
+{
+  "trr_id": "TRR22BC53",
+  "platform": "snow",
+  "external_ids": ["T1552"],
+  "atomic_file": "atomics/T1552/T1552.yaml",
+  "status": "assembled",
+  "tests": [
+    {
+      "candidate_id": "P1",
+      "canonical_procedure": "TRR22BC53.SNOW.A",
+      "atomic_test_name": "TRR22BC53.SNOW.A — ServiceNow Global Zing Full-Text Secret Search",
+      "telemetry_dir": "telemetry/P1_gsearch_api",
+      "executed": true
+    },
+    {
+      "candidate_id": "P2a",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Table API Zing Full-Text Secret Search (123TEXTQUERY321)",
+      "telemetry_dir": "telemetry/P2a",
+      "executed": true
+    },
+    {
+      "candidate_id": "P2b",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Table API Substring Secret Search Across Unstructured Tables",
+      "telemetry_dir": "telemetry/P2b",
+      "executed": true
+    },
+    {
+      "candidate_id": "P3",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Script and System Property Secret Search",
+      "telemetry_dir": "telemetry/P3",
+      "executed": true
+    },
+    {
+      "candidate_id": "P5",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow Attachment Metadata Hunting for Secret Filenames",
+      "telemetry_dir": "telemetry/P5",
+      "executed": true
+    },
+    {
+      "candidate_id": "P6",
+      "canonical_procedure": "TRR22BC53.SNOW.B",
+      "atomic_test_name": "TRR22BC53.SNOW.B — ServiceNow ECC Queue Payload Secret Search",
+      "telemetry_dir": "telemetry/P6",
+      "executed": true
+    },
+    {
+      "candidate_id": "P4",
+      "canonical_procedure": "TRR22BC53.SNOW.C",
+      "atomic_test_name": "TRR22BC53.SNOW.C — ServiceNow Credential, OAuth, and Certificate Store Enumeration",
+      "telemetry_dir": "telemetry/P4",
+      "executed": true
+    },
+    {
+      "candidate_id": "P7",
+      "canonical_procedure": "TRR22BC53.SNOW.D",
+      "atomic_test_name": "TRR22BC53.SNOW.D — ServiceNow Server-Side Password2 Decryption Validation (sys.scripts.do)",
+      "telemetry_dir": "telemetry/P7",
+      "executed": true
+    },
+    {
+      "candidate_id": "P8-Batch",
+      "canonical_procedure": "TRR22BC53.SNOW.E",
+      "atomic_test_name": "TRR22BC53.SNOW.E — ServiceNow REST Batch API Opaque-Envelope Secret Search",
+      "telemetry_dir": "telemetry/P8",
+      "executed": true
+    },
+    {
+      "candidate_id": "P8-GraphQL",
+      "canonical_procedure": "TRR22BC53.SNOW.F",
+      "atomic_test_name": "TRR22BC53.SNOW.F — ServiceNow GraphQL API Opaque-Envelope Secret Search",
+      "telemetry_dir": "telemetry/P8",
+      "executed": true
+    }
+  ]
+}

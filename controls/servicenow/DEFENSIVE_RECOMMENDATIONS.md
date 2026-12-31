@@ -1,13 +1,18 @@
-# ServiceNow Defensive Recommendations & Hardening (`T1213` / `TRR013EE1`, `T1552` / `TRR22BC53`, & `T1059.007` / `TRR6AEB22`)
+# ServiceNow Defensive Recommendations & Hardening
 
-## Why Collection & Secret-Hunting Detection Is Opportunistic
+## Why Detection Without Hardening Is Opportunistic
 
-Reading knowledge articles, querying tickets, exporting small reports, searching Global Search, and downloading attachments are routine everyday ServiceNow operations. Because an individual unauthorized read looks structurally identical to a legitimate read, **behavioral detection of `T1213` and `T1552` is inherently opportunistic**: defenders cannot reliably alert on every file download or table query without overwhelming analysts with false positives.
+Across ServiceNow collection, credential access, and server-side script execution, **detection without hardening is inherently opportunistic**: most techniques include adversary paths that either blend into routine operations or evade native database logging altogether. For example:
 
-The highest-leverage defensive strategy is therefore **preventive hardening paired with friction and visibility engineering that creates high-signal telemetry**:
-1. **Eliminate or restrict unnecessary and opaque interfaces** (Batch API, GraphQL, Direct SOAP, raw `sys_attachment_doc`, public widgets) so adversaries cannot route around URL logging.
-2. **Throttle bulk extraction** so any automated scraper or credential sweep hits explicit rate limits (`sys_rate_limit_violations`).
-3. **Close telemetry blind spots intentionally** (`glide.parameter.dump.table_denylist` management, `output_length=0` monitoring for ACL denials, and external gateway / Log Export Service coverage for opaque POST APIs).
+- **Opaque or unlogged interfaces**: Batch (`/api/now/v1/batch`) and GraphQL (`/api/now/graphql`) hide queried tables and search parameters inside unlogged POST bodies, `/sys_attachment.do` and `/xmlhttp.do` omit `syslog_transaction`, and Run Once `sys_trigger` jobs bypass `sys_update_xml` and self-delete on completion.
+- **Redacted parameters**: `glide.parameter.dump.table_denylist` strips URL query parameters on 155 tables (including `sys_attachment`, `kb_knowledge`, `sys_email`, and `discovery_credentials`).
+- **Routine operational overlap**: Individual Table API reads, Global Searches, and attachment downloads look structurally identical to legitimate user and integration traffic.
+
+Defenders must therefore **harden the platform first**—eliminating unnecessary blind-spot interfaces, scoping API policies and delegated scripting roles, and closing deliberate telemetry gaps—or explicitly **risk-accept** the remaining blind spots:
+
+1. **Eliminate or restrict opaque and legacy interfaces** (Batch API, GraphQL, Direct SOAP, raw `sys_attachment_doc`, public widgets, and direct REST writes to script tables) so adversaries are forced onto observable chokepoints.
+2. **Throttle bulk extraction** so automated scraping or credential sweeps trigger explicit rate-limit violations (`sys_rate_limit_violations`).
+3. **Close telemetry blind spots intentionally** (`glide.parameter.dump.table_denylist` tuning with pipeline scrubbing, external gateway inspection for opaque POST APIs, and Log Export Service streaming for per-node logs).
 
 ---
 
@@ -80,7 +85,7 @@ Apply a deterministic URL-query scrubber before indexing `syslog_transaction.url
 
 ### C. Detecting Failed Low-Privilege (`itil`) Probes Against Sensitive Tables
 - **Critical `syslog_transaction` & `security_log_0.txt` caveat**: Empirically on Brazil, when an `itil` user sends a REST Table API query to a restricted table (`sys_script_include`, `sys_script`, `ecc_queue`, `discovery_credentials`, `sys_auth_profile_basic`) and receives `HTTP 403`, **`syslog_transaction.http_response_code` still records `200`**, and `syslog`, `sysevent`, AND per-node `security_log_0.txt` (`SECLOG`) record **zero** entries (`localhost_log` logs only `render_size: 0` alongside `LocalhostTransactionLogger`). Note that `security_log_0.txt` *does* emit `PPROCESS_ACCESS_DENIED` for processor-level blocks (e.g., unauthorized `/sys.scripts.do`), `LOGIN_SUCCESS`/`LOGIN_FAILURE`, and `BACKGROUND_SCRIPT_EXECUTION`, just not Table API read ACL denials.
-- **How to detect failed probes reliably**: Monitor `syslog_transaction` where `type = "rest"`, `url` targets restricted code/config/credential/ECC tables, and **`output_length = 0`** (distinct from `output_length = 13` for an empty `{"result":[]}` `HTTP 200` row-filtered response on tables like `sys_properties` or `sys_certificate`). On non-denylisted tables, the attacker's full `sysparm_query` (e.g., `scriptLIKEtoken`, `payloadLIKEpassword`) is preserved verbatim even on these denied probes.
+- **Detection rule**: Covered by [`snow_table_api_acl_probe_restricted_tables.yml`](../sigma/T1552/snow_table_api_acl_probe_restricted_tables.yml) (`syslog_transaction` with `type=rest`, `output_length=0`, targeting restricted code, ECC, and credential tables).
 
 ### D. Closing the GraphQL Logging Gap (Telemetry Enablement Guidance)
 - **Empirical finding**: Zero GraphQL query log tables exist in ServiceNow's database (`sys_db_object` contains only 6 GraphQL schema/resolver config tables), and `security_log_0.txt` logs zero GraphQL events. Inspecting `localhost_log` on Brazil via `/download_file.do?sysparm_parent=logs&sysparm_child=localhost_log.YYYY-MM-DD.txt` showed:
