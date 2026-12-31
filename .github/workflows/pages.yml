@@ -1,9 +1,14 @@
-name: Deploy Attack Graphs to GitHub Pages
+name: Deploy Site (Insomnia + Attack Graphs) to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
+      - "research/index.json"
+      - "research/*/*/README.md"
+      - "controls/sigma/**/*.yml"
+      - "platforms.json"
+      - "tools/build_insomnia_index.py"
       - "docs/platforms/*-attack-graph.html"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
@@ -30,19 +35,75 @@ jobs:
           echo "::add-mask::${AUTH}"
           rm -rf repo _site
           git -c http.https://github.com/.extraheader="AUTHORIZATION: basic ${AUTH}" \
-            clone --depth 1 --branch "${GITHUB_REF_NAME}" \
+            clone --branch "${GITHUB_REF_NAME}" \
             "https://github.com/${GITHUB_REPOSITORY}.git" repo
 
-      - name: Stage attack-graph HTML files
+      - name: Set up Python and PyYAML
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install pyyaml
+
+      - name: Stage Insomnia dashboard with TRR library and opportunities
+        run: |
+          mkdir -p _site
+          git clone --depth 1 https://github.com/vanvleeta/insomnia.git _site/insomnia
+          rm -rf _site/insomnia/.git
+          python3 repo/tools/build_insomnia_index.py \
+            --repo-root repo \
+            --out-dir _site/insomnia \
+            --repo-url "https://github.com/${GITHUB_REPOSITORY}" \
+            --branch "${GITHUB_REF_NAME}" \
+            --patch-insomnia _site/insomnia
+
+      - name: Stage attack-graph HTML files and landing page
         run: |
           shopt -s nullglob
           files=(repo/docs/platforms/*-attack-graph.html)
-          if [ ${#files[@]} -eq 0 ]; then
-            echo "No attack-graph HTML files found under docs/platforms/" >&2
-            exit 1
-          fi
           mkdir -p _site/platforms
-          cp "${files[@]}" _site/platforms/
+          if [ ${#files[@]} -gt 0 ]; then
+            cp "${files[@]}" _site/platforms/
+          fi
+          cat > _site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>TRR Incognita — Threat Research &amp; Detection Opportunities</title>
+            <style>
+              body { font-family: system-ui, -apple-system, sans-serif; max-width: 780px; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.6; color: #1f2328; }
+              h1 { margin-bottom: 0.25rem; }
+              p.lead { color: #57606a; margin-top: 0; }
+              .cards { display: grid; gap: 1rem; margin: 2rem 0; }
+              .card { border: 1px solid #d0d7de; border-radius: 8px; padding: 1.25rem; text-decoration: none; color: inherit; display: block; }
+              .card:hover { border-color: #0969da; background: #f6f8fa; }
+              .card h2 { margin: 0 0 0.35rem; font-size: 1.15rem; color: #0969da; }
+              .card p { margin: 0; color: #57606a; font-size: 0.95rem; }
+            </style>
+          </head>
+          <body>
+            <h1>TRR Incognita</h1>
+            <p class="lead">Empirically validated Technique Research Reports (TRRs), Atomic Red Team tests, and Sigma detection opportunities.</p>
+            <div class="cards">
+              <a class="card" href="insomnia/">
+                <h2>Insomnia Dashboard (TRR Library &amp; Opportunities)</h2>
+                <p>Interactive matrix of confirmed TRRs, procedures, and linked Sigma detection opportunities.</p>
+              </a>
+              <a class="card" href="platforms/confluence-attack-graph.html">
+                <h2>Confluence Attack-Path Graph</h2>
+                <p>Interactive MITRE ATT&amp;CK attack-path graph and chokepoint analysis for Confluence.</p>
+              </a>
+              <a class="card" href="https://github.com/keepwatch/trr-incognita">
+                <h2>GitHub Repository &amp; Getting Started</h2>
+                <p>Browse TRR reports, Atomic Red Team tests, preventive hardening guides, and contributor setup.</p>
+              </a>
+            </div>
+          </body>
+          </html>
+          EOF
           touch _site/.nojekyll
 
       - name: Configure Pages

@@ -32,3 +32,8 @@ Tracked follow-up items for repository workflows, cross-cutting documentation, a
 - **Reference & Attack Map**: Start with [`docs/platforms/confluence-attack-graph.html`](platforms/confluence-attack-graph.html) and [`docs/platforms/confluence.md`](platforms/confluence.md).
 - **Live Backlog**: Tracked in [`research/backlog.json`](../research/backlog.json) and rendered in [`research/README.md`](../research/README.md#confluence-confluence).
 - **Maintenance**: Replace temporary node IDs (`EF1`, `C1`, `EX1`, `DE5`, etc.) with canonical `TRR<6HEX>` IDs in `docs/platforms/confluence.md`, `docs/platforms/confluence-attack-graph.html`, and `research/backlog.json` as each TRR enters Stage 1 (`trr-hypothesize`).
+
+## 6. Map Defensive Recommendations & Live Posture Checker to Insomnia
+
+- **Current state**: `.github/workflows/pages.yml` builds and publishes the Insomnia dashboard at `/insomnia/` using `tools/build_insomnia_index.py` (TRR library + Sigma `opportunity` records).
+- **Next step**: Add a machine-readable control-telemetry matrix (`controls/<plat>/controls-matrix.json`) and live read-only posture checker (`tools/snow_posture_check.py`) that maps preventive hardening controls, telemetry prerequisites (`glide.parameter.dump.table_denylist`, LES, API gateway), Sigma rules, and ART validation outcomes—flagging blind rules and emitting private Insomnia `coverage` / `gap` indexes.
