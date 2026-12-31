@@ -31,7 +31,7 @@ Local IDs use collision-free 6-character hex short GUIDs (`TRR<6HEX>`, generated
 | TBD | `TRR013EE1` | `T1213` | [Data from Information Repositories (ServiceNow)](trr013ee1/snow/README.md) | `staged` | `main` | [PR #53](https://github.com/tired-labs/techniques/pull/53) (`pr_open`) |
 | TBD | - | `T1526` | Cloud Service Discovery | `unstarted` | backlog | - |
 | TBD | - | `T1546` | Event Triggered Execution | `unstarted` | backlog | - |
-| TBD | `TRR22BC53` | `T1552` | Unsecured Credentials (ServiceNow) | `assembled` | branch `snow-t1552` | - |
+| TBD | `TRR22BC53` | `T1552` | [Unsecured Credentials (ServiceNow)](trr22bc53/snow/README.md) | `assembled` | `main` | `not_submitted` |
 | TBD | - | `T1556.009` | Modify Authentication Process: Conditional Access Policies | `unstarted` | backlog | - |
 | TBD | `TRR8C35E7` | `T1685` | Disable or Modify Tools: Clear Activity History and Audit Suppression (ServiceNow) | `assembled` | branch `snow-t1685` | - |
 
